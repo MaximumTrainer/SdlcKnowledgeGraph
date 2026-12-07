@@ -123,6 +123,20 @@ class SubscriptionServiceTest {
     }
 
     @Test
+    fun `an event kind or tier the feed does not publish is named too (#89)`() {
+        val draft =
+            SubscriptionDraft(
+                name = "lifecycle",
+                url = "https://hooks.example.com/sdlc",
+                filters = ChangeFilters(ops = setOf("work_item.live", "work_item.shipped"), environmentTiers = setOf("production", "prod")),
+            )
+
+        val refused = assertThrows<InvalidSubscriptionException> { service.create(ops, draft) }
+
+        assertEquals(listOf("unknown event kind work_item.shipped", "unknown environment tier prod"), refused.problems)
+    }
+
+    @Test
     fun `a caller lists their own subscriptions, an administrator everyone's`() {
         whenever(store.all()).thenReturn(listOf(existing(ops), existing(vera).copy(id = "sub-2")))
 

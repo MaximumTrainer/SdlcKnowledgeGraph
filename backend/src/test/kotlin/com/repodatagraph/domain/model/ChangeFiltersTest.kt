@@ -82,4 +82,62 @@ class ChangeFiltersTest {
         assertTrue(filters.matches(edge("OWNED_BY", "Repository:github.com/other/x", "Team:github.com/acme/platform")))
         assertFalse(filters.matches(depends))
     }
+
+    private fun derived(
+        op: ChangeOp,
+        tier: String,
+    ) = ChangeEvent(
+        3,
+        at,
+        op,
+        "ExternalWorkItem",
+        "chorus://task/01JABC",
+        subjectId = "system",
+        subjectKind = "system",
+        derived =
+            DerivedFacts(
+                eventId = "id",
+                deploymentId = "Deployment:d",
+                environmentKey = tier,
+                environmentTier = tier,
+                status = "SUCCESS",
+                deployedAt = at,
+                workItemUri = "chorus://task/01JABC",
+                changeSha = "a1b2c3",
+                lineage = "known",
+            ),
+    )
+
+    @Test
+    fun `ops keeps the events of those kinds, and a kind ending in a star keeps the whole family (#89)`() {
+        val live = derived(ChangeOp.WORK_ITEM_LIVE, "production")
+        val regressed = derived(ChangeOp.WORK_ITEM_REGRESSED, "production")
+
+        assertTrue(ChangeFilters(ops = setOf("work_item.live")).matches(live))
+        assertFalse(ChangeFilters(ops = setOf("work_item.live")).matches(regressed))
+        assertFalse(ChangeFilters(ops = setOf("work_item.live")).matches(repository))
+        assertTrue(ChangeFilters(ops = setOf("work_item.*")).matches(regressed))
+        assertTrue(ChangeFilters(ops = setOf("node.*")).matches(repository))
+        assertFalse(ChangeFilters(ops = setOf("node.*")).matches(owned))
+    }
+
+    @Test
+    fun `environmentTiers keeps derived events in those tiers, and no event that is in no environment (#89)`() {
+        val production = ChangeFilters(environmentTiers = setOf("production"))
+
+        assertTrue(production.matches(derived(ChangeOp.WORK_ITEM_LIVE, "production")))
+        assertFalse(production.matches(derived(ChangeOp.WORK_ITEM_LIVE, "other")))
+        assertFalse(production.matches(repository))
+        assertFalse(production.matches(owned))
+    }
+
+    @Test
+    fun `the filters a webhook may name are checked against the feed's own vocabulary (#89)`() {
+        assertTrue(ChangeFilters.isKnownOp("deployment.lineage_unknown"))
+        assertTrue(ChangeFilters.isKnownOp("work_item.*"))
+        assertFalse(ChangeFilters.isKnownOp("work_item.shipped"))
+        assertFalse(ChangeFilters.isKnownOp("*"))
+        assertTrue(ChangeFilters.isKnownTier("pre_production"))
+        assertFalse(ChangeFilters.isKnownTier("prod"))
+    }
 }
