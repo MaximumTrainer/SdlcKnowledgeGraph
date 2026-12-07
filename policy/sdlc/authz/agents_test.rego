@@ -175,3 +175,60 @@ test_proposing_and_reviewing_need_graph_write if {
 		d.required == ["graph:write"]
 	}
 }
+
+# The decision ledger (#78, ADR-0026): an agent or a service records its runs and decisions, which is
+# about attribution, not permission - a key that may only read may record what it did. A person is not
+# an agent run, whatever their role, and the anonymous reader records nothing.
+decide_record(subject) := d if {
+	d := authz.decision with input as {
+		"subject": subject,
+		"action": "record",
+		"resource": {"kind": "node", "type": "AgentRun"},
+		"context": {"mode": "oidc"},
+	}
+}
+
+test_an_agent_reader_may_record_what_it_did if {
+	copilot := {"id": "copilot", "kind": "agent", "scopes": ["graph:read"], "roles": ["agent-reader"], "teams": []}
+	decide_record(copilot).allow
+}
+
+test_an_agent_with_any_known_role_may_record if {
+	every role in ["viewer", "curator", "operator", "admin", "agent-reader", "agent-curator"] {
+		decide_record({"id": "bot", "kind": "agent", "scopes": ["graph:read"], "roles": [role], "teams": []}).allow
+	}
+}
+
+test_a_service_may_record if {
+	decide_record({"id": "deploy-bot", "kind": "service", "scopes": ["graph:read"], "teams": []}).allow
+}
+
+test_a_person_may_not_record_a_run if {
+	alice := {"id": "alice", "kind": "user", "scopes": all_scopes, "roles": ["admin"], "teams": []}
+	d := decide_record(alice)
+	not d.allow
+	d.policy == "agents.ledger"
+	d.reason == "only an agent or a service records runs and decisions; a person is not an agent run"
+}
+
+test_recording_needs_graph_read if {
+	d := decide_record({"id": "copilot", "kind": "agent", "scopes": [], "roles": ["agent-reader"], "teams": []})
+	not d.allow
+	d.policy == "scopes"
+	d.required == ["graph:read"]
+}
+
+test_the_anonymous_reader_may_not_record if {
+	d := authz.decision with input as {
+		"subject": {"id": "anonymous", "kind": "anonymous"},
+		"action": "record",
+		"resource": {"kind": "node", "type": "AgentRun"},
+		"context": {"mode": "anonymous-read-only"},
+	}
+	not d.allow
+}
+
+test_who_may_record_is_data if {
+	alice := {"id": "alice", "kind": "user", "scopes": ["graph:read"], "roles": ["viewer"], "teams": []}
+	decide_record(alice).allow with data.sdlc.config.ledger.recorder_kinds as ["agent", "service", "user"]
+}

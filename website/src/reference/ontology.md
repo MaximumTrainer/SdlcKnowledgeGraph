@@ -4,7 +4,7 @@
 # Ontology reference
 
 Every type the graph may contain, as declared by the registry. This page describes ontology
-**v1.13.0**. It is generated, so a type added to the registry appears here without
+**v1.14.0**. It is generated, so a type added to the registry appears here without
 anyone writing a page for it.
 
 ## Node types
@@ -197,6 +197,7 @@ Answers:
 | `targetResourceKeys` | `string[]` | no | Keys of the cloud resources the deployment put the artifact on, where the pipeline reports them | `["aws:arn:aws:s3:::acme-logs"]` |
 | `deployedBy` | `string` | no | Who or what started the deployment | `octocat` |
 | `status` | `string`, one of `PENDING`, `IN_PROGRESS`, `SUCCESS`, `FAILED`, `ROLLED_BACK`, `CANCELLED` | yes | How the deployment ended, or that it has not yet | `SUCCESS` |
+| `decisionRef` | `string` | no | Correlation id of the agent decision that led to this deployment | `3f2e1d0c-9b8a-4766-8544-332211009988` |
 
 Example:
 
@@ -372,6 +373,7 @@ Identity: `sourceSystem, instance, sysId`
 | `resolvedAt` | `instant` | no | When the incident was resolved, if it has been | `2026-09-30T13:40:00Z` |
 | `closeCode` | `string` | no | How the incident was closed, as the tool reports it | `Solved (Permanently)` |
 | `assignmentGroup` | `string` | no | The group assigned to resolve the incident | `Payments Support` |
+| `decisionRef` | `string` | no | Correlation id of the agent decision the incident is attributed to, from a custom field | `3f2e1d0c-9b8a-4766-8544-332211009988` |
 
 Example:
 
@@ -482,6 +484,7 @@ Identity: `repositoryKey, number`
 | `state` | `string`, one of `open`, `merged`, `closed` | no | Whether it is open, merged or closed unmerged | `merged` |
 | `mergedAt` | `instant` | no | When it was merged, if it has been | `2026-09-30T11:00:00Z` |
 | `branch` | `string` | no | The head branch, e.g. chorus/CH-42-retry-webhook | `chorus/CH-42-retry-webhook` |
+| `decisionRef` | `string` | no | Correlation id of the agent decision that opened it, from an Sdlc-Decision line in its body | `3f2e1d0c-9b8a-4766-8544-332211009988` |
 
 Example:
 
@@ -819,6 +822,7 @@ Answers:
 | `decidedBy` | `string` | no | Who accepted or rejected it, or auto where the auto-accept policy did | `alice` |
 | `reason` | `string` | no | Why it was rejected, which the proposer is told if it proposes the same again | `the manifest says api` |
 | `supersedes` | `string` | no | The id of the rejected proposal this one reopens with new evidence | `9a8b7c6d-5e4f-3a2b-1c0d-ef0123456789` |
+| `decisionRef` | `string` | no | Correlation id of the agent decision that made the proposal, linked to its outcome when decided | `3f2e1d0c-9b8a-4766-8544-332211009988` |
 
 Example:
 
@@ -834,6 +838,91 @@ Example:
   "proposedByKind": "agent",
   "confidence": 0.9,
   "createdAt": "2026-12-01T10:00:00Z"
+}
+```
+
+### AgentRun
+
+One invocation of an agent or service, recorded so what it did can be traced.
+
+Identity: `id`
+
+Answers:
+
+- What have agents done to this repository, and when?
+- Which runs were left open and abandoned?
+
+| Property | Type | Required | Description | Example |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes | The run's id, as its API names it | `7d2c1f0e-1b2a-4c3d-8e9f-0a1b2c3d4e5f` |
+| `agentId` | `string` | yes | The registered agent or service that started it | `copilot` |
+| `agentKind` | `string`, one of `agent`, `service` | yes | Whether an agent or a service started it | `agent` |
+| `actorId` | `string` | no | The subject the request was authenticated as | `copilot` |
+| `onBehalfOf` | `string` | no | The person the agent acted for, where the token delegates | `alice` |
+| `goal` | `string` | yes | What the run set out to do, in the agent's words, at most 1000 characters | `bump shared-lib in payments` |
+| `host` | `string` | yes | Where the agent ran, such as github-actions or claude-desktop | `github-actions` |
+| `externalRef` | `string`, format `url` | no | Where the run itself can be read, such as a workflow run | `https://github.com/acme/payments/actions/runs/1` |
+| `status` | `string`, one of `running`, `succeeded`, `failed`, `abandoned` | yes | Whether the run is going on, finished well or badly, or was abandoned | `running` |
+| `startedAt` | `instant` | yes | When the run was started | `2026-12-01T10:00:00Z` |
+| `finishedAt` | `instant` | no | When the run was finished, or abandoned | `2026-12-01T10:30:00Z` |
+| `queryCount` | `int` | yes | How many queries the run made that were captured | `2` |
+| `decisionCount` | `int` | yes | How many decisions the run recorded | `1` |
+| `consulted` | `string` | no | The node ids the run's queries answered, most recent last, as JSON | `[{"nodeId":"Team:payments-team","query":"whoOwns"}]` |
+
+Example:
+
+```json
+{
+  "id": "7d2c1f0e-1b2a-4c3d-8e9f-0a1b2c3d4e5f",
+  "agentId": "copilot",
+  "agentKind": "agent",
+  "goal": "bump shared-lib in payments",
+  "host": "github-actions",
+  "status": "running",
+  "startedAt": "2026-12-01T10:00:00Z",
+  "queryCount": 2,
+  "decisionCount": 1
+}
+```
+
+### Decision
+
+One action an agent took, or deliberately declined, inside a run.
+
+Identity: `id`
+
+Answers:
+
+- Which facts did the agent rely on, and how sure was the graph of them then?
+- What came of the decision?
+
+| Property | Type | Required | Description | Example |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes | The decision's id, as its API names it | `9a8b7c6d-5e4f-4a3b-8c1d-0e9f8a7b6c5d` |
+| `runId` | `string` | yes | The run the decision was made in | `7d2c1f0e-1b2a-4c3d-8e9f-0a1b2c3d4e5f` |
+| `agentId` | `string` | yes | The agent or service that made the decision | `copilot` |
+| `kind` | `string`, one of `act`, `abstain`, `propose`, `escalate` | yes | Whether it acted, abstained, proposed a fact or escalated to a person | `act` |
+| `action` | `string` | yes | What it did or declined, such as open-pr or no-change, at most 200 characters | `open-pr` |
+| `target` | `string` | yes | The id of the node the decision acted on | `Repository:github.com/acme/payments` |
+| `rationale` | `string` | yes | Why, in a summary the agent chose to give, at most 2000 characters | `1 dependent, confidence 0.95` |
+| `riskAssessment` | `string` | no | The blast radius and confidences the agent weighed, as JSON | `{"blastRadiusNodes":2,"maxConfidence":0.95}` |
+| `citedEdges` | `string` | no | The relationships it cited, as JSON, since an edge cannot be cited by an edge | `[{"type":"DEPENDS_ON","fromId":"Repository:github.com/acme/payments","toId":"Repository:github.com/acme/shared-lib"}]` |
+| `decidedAt` | `instant` | yes | When the decision was recorded | `2026-12-01T10:05:00Z` |
+| `decisionRef` | `string` | yes | The correlation id an outcome names it by, as an Sdlc-Decision trailer | `3f2e1d0c-9b8a-4766-8544-332211009988` |
+
+Example:
+
+```json
+{
+  "id": "9a8b7c6d-5e4f-4a3b-8c1d-0e9f8a7b6c5d",
+  "runId": "7d2c1f0e-1b2a-4c3d-8e9f-0a1b2c3d4e5f",
+  "agentId": "copilot",
+  "kind": "act",
+  "action": "open-pr",
+  "target": "Repository:github.com/acme/payments",
+  "rationale": "1 dependent, confidence 0.95",
+  "decidedAt": "2026-12-01T10:05:00Z",
+  "decisionRef": "3f2e1d0c-9b8a-4766-8544-332211009988"
 }
 ```
 
@@ -865,6 +954,10 @@ second relationship.
 | `PRODUCED` | SyncRun | Repository, Team, Service, Pipeline, Artifact, Deployment, Environment, CloudResource, ConfigurationItem, Library, IacFile, ChangeRequest, Incident, Change, PullRequest, ExternalWorkItem | `PRODUCED_BY` | A sync run asserted this node. |
 | `PROPOSED_BY` | Repository, Team, Service, Pipeline, Artifact, Deployment, Environment, CloudResource, ConfigurationItem, Library, IacFile, ChangeRequest, Incident, Change, PullRequest, ExternalWorkItem | Proposal | `PROPOSED` | A node was written by accepting this proposal. |
 | `SUPERSEDES` | Proposal | Proposal | `SUPERSEDED_BY` | A proposal reopens a rejected proposal of the same fact with new evidence. |
+| `HAS_DECISION` | AgentRun | Decision | `DECISION_OF` | A run recorded this decision. |
+| `CITES` | Decision | Repository, Team, Service, Pipeline, Artifact, Deployment, Environment, CloudResource, ConfigurationItem, Library, IacFile, ChangeRequest, Incident, Change, PullRequest, ExternalWorkItem | `CITED_BY` | A decision relied on this fact, as the graph held it when the decision was recorded. |
+| `ACTED_ON` | Decision | Repository, Team, Service, Pipeline, Artifact, Deployment, Environment, CloudResource, ConfigurationItem, Library, IacFile, ChangeRequest, Incident, Change, PullRequest, ExternalWorkItem | `ACTED_ON_BY` | A decision acted on, or declined to act on, this node. |
+| `OUTCOME_OF` | Deployment, PullRequest, Incident, Proposal | Decision | `HAS_OUTCOME` | What came of an agent's decision, linked by the correlation id it named. |
 
 ### Relationship properties
 
@@ -891,6 +984,12 @@ second relationship.
 | `DEPENDS_ON` | `relType` | `string` | no | The source system's own name for the relationship, e.g. a CMDB's 'Depends on::Used by' | `Depends on::Used by` |
 | `BUILT_FROM` | `commitSha` | `string` | no | The commit the artifact was built from | `9fceb02d0ae598e95dc970b74767f19372d61af8` |
 | `PROVIDES` | `path` | `string` | no | The directory the service is built from, relative to the repository root; absent for the whole repository | `services/billing` |
+| `CITES` | `query` | `string` | no | The query whose answer named the fact, such as blastRadius | `blastRadius` |
+| `CITES` | `confidenceSeen` | `float` | no | The fact's confidence when the decision was recorded | `0.95` |
+| `CITES` | `observedAtSeen` | `instant` | no | When the fact's source had last observed it, as the decision saw it | `2026-11-30T09:00:00Z` |
+| `CITES` | `validToSeen` | `instant` | no | When the fact had ended, if it had, as the decision saw it | `2026-12-31T00:00:00Z` |
+| `OUTCOME_OF` | `outcomeKind` | `string` | yes | What came of the decision, by the outcome's type and state, such as deployment.failed | `deployment.failed` |
+| `OUTCOME_OF` | `observedAt` | `instant` | yes | When the outcome's source observed it | `2026-12-01T11:00:00Z` |
 
 ## Source systems
 

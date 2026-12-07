@@ -167,10 +167,12 @@ class ScopePolicyCoverageTest {
             routes.filter { it.pattern.startsWith("/api/v1/") }.mapNotNull { route ->
                 val requirement = ScopePolicy.requirementFor(route.method, route.samplePath)
                 val read = route.method in READ_METHODS || (route.method == "POST" && route.pattern in ReadsOverPost.PATHS)
+                // Recording in the agent ledger is attribution, not a change to the facts (#78, ADR-0026).
+                val recorded = route.method == "POST" && route.pattern.startsWith(AGENT_RUNS)
                 val administrative = !read && (route.pattern.startsWith(LIFECYCLE) || route in MERGES)
                 val expected =
                     when {
-                        read -> setOf(GraphScope.READ)
+                        read || recorded -> setOf(GraphScope.READ)
                         // Archiving and migrating (#33), and merging (#98), are writes that need graph:admin as well.
                         administrative -> setOf(GraphScope.WRITE, GraphScope.ADMIN)
                         else -> setOf(GraphScope.WRITE)
@@ -213,6 +215,7 @@ class ScopePolicyCoverageTest {
     }
 
     private companion object {
+        const val AGENT_RUNS = "/api/v1/agent-runs"
         const val LIFECYCLE = "/api/v1/lifecycle/"
 
         /** The merge routes (#98): a node by its path, and one no path can carry by its key. */

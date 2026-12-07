@@ -1,14 +1,21 @@
 package com.repodatagraph.pact
 
+import com.repodatagraph.domain.model.AgentRun
+import com.repodatagraph.domain.model.Decision
+import com.repodatagraph.domain.model.DecisionCitation
+import com.repodatagraph.domain.model.DecisionKind
 import com.repodatagraph.domain.model.GraphEdge
 import com.repodatagraph.domain.model.GraphNode
 import com.repodatagraph.domain.model.NodeKey
+import com.repodatagraph.domain.model.OutcomeKind
 import com.repodatagraph.domain.model.Proposal
 import com.repodatagraph.domain.model.ProposalKind
 import com.repodatagraph.domain.model.ProposalPayload
 import com.repodatagraph.domain.model.ProposalStatus
 import com.repodatagraph.domain.model.Provenance
+import com.repodatagraph.domain.model.RunStatus
 import com.repodatagraph.domain.model.TargetKey
+import com.repodatagraph.domain.port.out.AgentLedgerStore
 import com.repodatagraph.domain.port.out.GraphStore
 import com.repodatagraph.domain.port.out.ProposalStore
 import org.springframework.data.neo4j.core.Neo4jClient
@@ -29,6 +36,7 @@ class ProviderStates(
     private val neo4jClient: Neo4jClient,
     private val ontologyVersion: String = "1.4.0",
     private val proposals: ProposalStore? = null,
+    private val ledger: AgentLedgerStore? = null,
 ) {
     /**
      * One repository addressable as `R1`. The store derives ids as `Type:key`, and the repository
@@ -562,6 +570,68 @@ class ProviderStates(
         )
     }
 
+    /**
+     * Copilot's finished run, with one decision to open a pull request on payments that cites
+     * shared-lib, and the deployment that came of it, which failed (#78): the node page's agent
+     * activity, the agents overview's run and the run read whole.
+     */
+    fun copilotDecidedAndItsDeploymentFailed() {
+        twoRepositoriesExist()
+        val store = requireNotNull(ledger) { "this state needs the ledger store" }
+        val started = Instant.parse("2026-12-01T10:00:00Z")
+        store.createRun(
+            AgentRun(
+                id = RUN_ID,
+                agentId = "copilot",
+                agentKind = "agent",
+                actorId = "copilot",
+                onBehalfOf = null,
+                goal = "bump shared-lib in payments",
+                host = "github-actions",
+                externalRef = null,
+                status = RunStatus.SUCCEEDED,
+                startedAt = started,
+                finishedAt = started.plus(Duration.ofMinutes(30)),
+                queryCount = 2,
+            ),
+        )
+        val sharedLib = NodeKey("Repository", SHARED_LIB_KEY)
+        store.createDecision(
+            Decision(
+                id = "pact-decision-1",
+                runId = RUN_ID,
+                agentId = "copilot",
+                kind = DecisionKind.ACT,
+                action = "open-pr",
+                target = NodeKey("Repository", REPOSITORY_KEY_OWNED).id,
+                rationale = "1 dependent, confidence 0.95",
+                riskAssessment = null,
+                decidedAt = started.plus(Duration.ofMinutes(5)),
+                decisionRef = DECISION_REF,
+                cites =
+                    listOf(
+                        DecisionCitation(sharedLib.id, "blastRadius", 0.95, Instant.parse("2026-11-30T09:00:00Z"), null),
+                    ),
+            ),
+        )
+        val failedAt = started.plus(Duration.ofHours(1))
+        val deployment = NodeKey("Deployment", "ghcr.io/acme/payments@sha256:abc#production")
+        graphStore.upsertNode(
+            GraphNode(
+                key = deployment,
+                props = mapOf("status" to "FAILED", "deployedAt" to failedAt, "decisionRef" to DECISION_REF),
+                provenance =
+                    Provenance(
+                        sourceSystem = "github-actions",
+                        ingestedAt = failedAt,
+                        observedAt = failedAt,
+                        validFrom = failedAt,
+                    ),
+            ),
+        )
+        store.linkOutcome(DECISION_REF, deployment.id, OutcomeKind.DEPLOYMENT_FAILED, failedAt)
+    }
+
     private fun emptyGraph() {
         neo4jClient.query("MATCH (n) DETACH DELETE n").run()
     }
@@ -592,6 +662,9 @@ class ProviderStates(
         const val PENDING_NAMING_CANDIDATE = "a pending naming candidate links the billing queue to github.com/acme/billing"
         const val COPILOT_PROPOSED_A_DEPENDENCY = "copilot proposed that github.com/acme/payments depends on github.com/acme/shared-lib"
         private const val PROPOSAL_ID = "pact-proposal-1"
+        const val COPILOT_DECIDED = "copilot decided to open a pull request on github.com/acme/payments, and its deployment failed"
+        private const val RUN_ID = "pact-run-1"
+        private const val DECISION_REF = "pact-ref-1"
 
         private const val REPOSITORY_KEY = "R1"
         private const val TEAM_KEY = "platform"
@@ -644,6 +717,7 @@ class ProviderStates(
                 PAYMENTS_HAS_ONE_EARLIER_VERSION,
                 PENDING_NAMING_CANDIDATE,
                 COPILOT_PROPOSED_A_DEPENDENCY,
+                COPILOT_DECIDED,
             )
     }
 }

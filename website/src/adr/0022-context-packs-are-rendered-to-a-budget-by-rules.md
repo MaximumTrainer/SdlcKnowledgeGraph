@@ -231,7 +231,7 @@ ceiling of four times the issue's 800 ms target, as it does for the blast radius
 | `direction: downstream \| upstream` | `out \| in \| both` | The neighbourhood's existing words (`direction` on `/graph/neighbourhood`) |
 | `chars / 4` | `chars / 3` | Four is 16 to 27 % under cl100k_base on the golden packs, outside the issue's 15 % |
 | An acceptance budget of 120 tokens | 200 tokens | With an honest estimate, 120 holds less than the anchor and its owner |
-| `[nN]` added to a run's `consulted[]` (#78) | Not built | `record_decision` (#78) does not exist yet; the manifest's citations are what it will read |
+| `[nN]` added to a run's `consulted[]` (#78) | Built with #78 ([ADR-0026](/adr/0026-agents-record-what-they-did-in-a-decision-ledger)) | A pack asked for inside a run records the node ids its citations stand for |
 | A short in-memory TTL cache | Not built | Packs are per caller; a cache is an optimisation to add when the p95 needs it |
 | The full manifest in the `X-Sdlc-Context-Manifest` header | Citations in the body for `json` and `jsonld`, and in a Markdown header up to 32 KiB | A large pack's citations overflow the server's and the proxy's header limits |
 

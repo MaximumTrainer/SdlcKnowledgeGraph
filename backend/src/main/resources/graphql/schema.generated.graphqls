@@ -238,6 +238,8 @@ type DeploymentNode implements GraphNode {
   deployedBy: String
   """How the deployment ended, or that it has not yet. One of DeploymentStatus."""
   status: String!
+  """Correlation id of the agent decision that led to this deployment"""
+  decisionRef: String
   provenance: Provenance!
 }
 
@@ -419,6 +421,8 @@ type IncidentNode implements GraphNode {
   closeCode: String
   """The group assigned to resolve the incident"""
   assignmentGroup: String
+  """Correlation id of the agent decision the incident is attributed to, from a custom field"""
+  decisionRef: String
   provenance: Provenance!
 }
 
@@ -512,6 +516,8 @@ type PullRequestNode implements GraphNode {
   mergedAt: String
   """The head branch, e.g. chorus/CH-42-retry-webhook"""
   branch: String
+  """Correlation id of the agent decision that opened it, from an Sdlc-Decision line in its body"""
+  decisionRef: String
   provenance: Provenance!
 }
 
@@ -886,6 +892,90 @@ type ProposalNode implements GraphNode {
   reason: String
   """The id of the rejected proposal this one reopens with new evidence"""
   supersedes: String
+  """Correlation id of the agent decision that made the proposal, linked to its outcome when decided"""
+  decisionRef: String
+  provenance: Provenance!
+}
+
+"""The values AgentRun.agentKind may take."""
+enum AgentRunAgentKind {
+  agent
+  service
+}
+
+"""The values AgentRun.status may take."""
+enum AgentRunStatus {
+  running
+  succeeded
+  failed
+  abandoned
+}
+
+"""One invocation of an agent or service, recorded so what it did can be traced."""
+type AgentRunNode implements GraphNode {
+  id: ID!
+  key: String!
+  """The registered agent or service that started it"""
+  agentId: String!
+  """Whether an agent or a service started it. One of AgentRunAgentKind."""
+  agentKind: String!
+  """The subject the request was authenticated as"""
+  actorId: String
+  """The person the agent acted for, where the token delegates"""
+  onBehalfOf: String
+  """What the run set out to do, in the agent's words, at most 1000 characters"""
+  goal: String!
+  """Where the agent ran, such as github-actions or claude-desktop"""
+  host: String!
+  """Where the run itself can be read, such as a workflow run"""
+  externalRef: String
+  """Whether the run is going on, finished well or badly, or was abandoned. One of AgentRunStatus."""
+  status: String!
+  """When the run was started"""
+  startedAt: String!
+  """When the run was finished, or abandoned"""
+  finishedAt: String
+  """How many queries the run made that were captured"""
+  queryCount: Int!
+  """How many decisions the run recorded"""
+  decisionCount: Int!
+  """The node ids the run's queries answered, most recent last, as JSON"""
+  consulted: String
+  provenance: Provenance!
+}
+
+"""The values Decision.kind may take."""
+enum DecisionKind {
+  act
+  abstain
+  propose
+  escalate
+}
+
+"""One action an agent took, or deliberately declined, inside a run."""
+type DecisionNode implements GraphNode {
+  id: ID!
+  key: String!
+  """The run the decision was made in"""
+  runId: String!
+  """The agent or service that made the decision"""
+  agentId: String!
+  """Whether it acted, abstained, proposed a fact or escalated to a person. One of DecisionKind."""
+  kind: String!
+  """What it did or declined, such as open-pr or no-change, at most 200 characters"""
+  action: String!
+  """The id of the node the decision acted on"""
+  target: String!
+  """Why, in a summary the agent chose to give, at most 2000 characters"""
+  rationale: String!
+  """The blast radius and confidences the agent weighed, as JSON"""
+  riskAssessment: String
+  """The relationships it cited, as JSON, since an edge cannot be cited by an edge"""
+  citedEdges: String
+  """When the decision was recorded"""
+  decidedAt: String!
+  """The correlation id an outcome names it by, as an Sdlc-Decision trailer"""
+  decisionRef: String!
   provenance: Provenance!
 }
 
@@ -911,6 +1001,10 @@ enum EdgeType {
   PRODUCED
   PROPOSED_BY
   SUPERSEDES
+  HAS_DECISION
+  CITES
+  ACTED_ON
+  OUTCOME_OF
 }
 
 type Edge {

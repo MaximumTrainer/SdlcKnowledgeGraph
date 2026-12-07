@@ -92,6 +92,10 @@ object ScopePolicy {
             Family(setOf("POST"), listOf("/graphql/agent"), RouteRequirement.ByPersistedQuery),
             // Before the writes: the first family that matches decides.
             Family(setOf("POST"), ReadsOverPost.PATHS.toList(), RouteRequirement.Scopes(setOf(GraphScope.READ))),
+            // The agent decision ledger (#78): recording what an agent did is attribution, not a change
+            // to the facts, so a key that may only read may record. The policy's record action and
+            // agents.ledger decide who (ADR-0026).
+            Family(setOf("POST"), listOf("/api/v1/agent-runs", "/api/v1/agent-runs/**"), RouteRequirement.Scopes(setOf(GraphScope.READ))),
             // Applying migrations and running the archive change the graph as a whole (#33).
             Family(WRITES, listOf("/api/v1/lifecycle/**"), RouteRequirement.Scopes(setOf(GraphScope.WRITE, GraphScope.ADMIN))),
             // Merging a node into another (#98): a POST under a node, which is only ever a merge. It

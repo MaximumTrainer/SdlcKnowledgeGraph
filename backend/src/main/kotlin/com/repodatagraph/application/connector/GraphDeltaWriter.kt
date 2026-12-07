@@ -1,6 +1,7 @@
 package com.repodatagraph.application.connector
 
 import com.repodatagraph.application.IdentityFolding
+import com.repodatagraph.application.agents.OutcomeHook
 import com.repodatagraph.domain.identity.DerivedProperties
 import com.repodatagraph.domain.lifecycle.RetiredReason
 import com.repodatagraph.domain.lifecycle.TombstoneRules
@@ -67,6 +68,8 @@ class GraphDeltaWriter(
     private val registry: OntologyRegistry,
     /** Offered every node written, to fold a digest-less artifact into its digest's node (#98, FR-2). */
     private val folding: IdentityFolding = IdentityFolding.NONE,
+    /** Offered every node written, to link one that names an agent decision to it as its outcome (#78). */
+    private val outcomes: OutcomeHook = OutcomeHook.NONE,
 ) {
     fun apply(
         delta: GraphDelta,
@@ -155,6 +158,7 @@ class GraphDeltaWriter(
                 }
             }
         folding.afterWrite(written)
+        outcomes.afterWrite(written)
     }
 
     /**

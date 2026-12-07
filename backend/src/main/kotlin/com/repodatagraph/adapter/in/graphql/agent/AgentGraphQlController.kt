@@ -11,10 +11,13 @@ import com.repodatagraph.adapter.`in`.security.PolicyTally
 import com.repodatagraph.adapter.out.policy.WasmPolicyDecisionPoint
 import com.repodatagraph.config.AgentProperties
 import com.repodatagraph.config.PolicyProperties
+import com.repodatagraph.domain.model.ConsultedIds
 import com.repodatagraph.domain.policy.SubjectKind
+import com.repodatagraph.domain.port.`in`.AgentLedgerUseCase
 import com.repodatagraph.domain.port.`in`.SourceFreshnessUseCase
 import com.repodatagraph.domain.port.out.ChangeLog
 import com.repodatagraph.domain.port.out.PolicyDecisionPoint
+import com.repodatagraph.observability.LogEvents
 import com.repodatagraph.observability.RequestIdFilter
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -62,6 +65,7 @@ class AgentGraphQlController(
     private val policyProperties: PolicyProperties = PolicyProperties(),
     private val policy: PolicyDecisionPoint = WasmPolicyDecisionPoint.classpathDefault(),
     private val changeLog: ChangeLog? = null,
+    private val ledger: AgentLedgerUseCase? = null,
 ) {
     @PostMapping(PATH, consumes = [MediaType.APPLICATION_JSON_VALUE], produces = [MediaType.APPLICATION_JSON_VALUE])
     @Operation(
@@ -91,6 +95,9 @@ class AgentGraphQlController(
             return refusal
         }
         checkNotNull(query)
+        // Inside a run (#78 FR3): the run must be the caller's own and still open, or nothing is read.
+        val runId = request.getHeader(RUN_HEADER)?.trim()?.ifBlank { null }
+        if (runId != null) ledger?.openRun(runId)
 
         val variables =
             body
@@ -116,7 +123,20 @@ class AgentGraphQlController(
         extensions["meta"] = meta(query, PolicyTally.of(request), cut.count)
         answer["extensions"] = extensions
         record(caller, query, if (response.errors.isEmpty()) HttpStatus.OK.value() else ERRORED, started)
+        if (runId != null) consulted(runId, answer["data"], query.name)
         return ResponseEntity.ok(answer)
+    }
+
+    /** What the answer named, recorded as consulted by the run; the answer stands whatever the ledger makes of it. */
+    private fun consulted(
+        runId: String,
+        data: Any?,
+        name: String,
+    ) {
+        val ids = ConsultedIds.of(data)
+        if (ids.isEmpty()) return
+        runCatching { ledger?.consulted(runId, ids, name) }
+            .onFailure { LogEvents.agentConsultedFailed(runId, it.javaClass.simpleName) }
     }
 
     private fun referenceIn(body: JsonNode): String? =
@@ -239,6 +259,7 @@ class AgentGraphQlController(
 
     companion object {
         const val PATH = "/graphql/agent"
+        const val RUN_HEADER = "X-Sdlc-Run-Id"
         private const val SURFACE = "graphql"
         private const val ERRORED = -1
         private const val UNKNOWN = "unknown"

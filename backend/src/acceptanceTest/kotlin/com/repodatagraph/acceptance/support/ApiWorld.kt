@@ -113,9 +113,11 @@ class ApiWorld(
         method: HttpMethod,
         path: String,
         body: Any? = null,
+        headers: Map<String, String> = emptyMap(),
     ): ResponseEntity<String> {
         val httpHeaders = HttpHeaders()
         httpHeaders.set(HttpHeaders.AUTHORIZATION, authorization)
+        headers.forEach { (name, value) -> httpHeaders.set(name, value) }
         if (body != null) httpHeaders.contentType = MediaType.APPLICATION_JSON
         return restTemplate
             .exchange(path, method, HttpEntity(body, httpHeaders), String::class.java)

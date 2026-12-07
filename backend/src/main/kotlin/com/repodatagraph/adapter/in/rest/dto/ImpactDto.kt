@@ -5,10 +5,12 @@ import com.repodatagraph.domain.model.DeploymentRecord
 import com.repodatagraph.domain.model.FailureReason
 import com.repodatagraph.domain.model.GraphNode
 import com.repodatagraph.domain.model.ImpactResult
+import com.repodatagraph.domain.model.LedgerEntry
 import com.repodatagraph.domain.model.Owner
 import com.repodatagraph.domain.model.OwnersResult
 import com.repodatagraph.domain.model.PathStep
 import com.repodatagraph.domain.model.WhyFailedResult
+import io.swagger.v3.oas.annotations.media.Schema
 
 /** A node named, not described: enough to address it through `/api/v1/nodes/{type}/{key}`. */
 data class NodeRef(
@@ -136,6 +138,8 @@ data class WhyFailedResponse(
     val changedDependencies: List<DeploymentRecordResponse>,
     val precedingSuccessfulDeployment: DeploymentRecordResponse?,
     val reasons: List<FailureReasonResponse>,
+    @field:Schema(description = "What agents decided about the repository or artifact before it failed, newest first (#78)")
+    val precedingDecisions: List<PrecedingDecisionResponse> = emptyList(),
 ) {
     companion object {
         fun from(result: WhyFailedResult) =
@@ -151,6 +155,37 @@ data class WhyFailedResponse(
                 changedDependencies = result.changedDependencies.map(DeploymentRecordResponse::from),
                 precedingSuccessfulDeployment = result.precedingSuccessfulDeployment?.let(DeploymentRecordResponse::from),
                 reasons = result.reasons.map(FailureReasonResponse::from),
+                precedingDecisions = result.precedingDecisions.map(PrecedingDecisionResponse::from),
+            )
+    }
+}
+
+/** A decision an agent made before a deployment, with the run it was made in and what came of it (#78). */
+data class PrecedingDecisionResponse(
+    val id: String,
+    val decisionRef: String,
+    val runId: String,
+    val agentId: String,
+    val kind: String,
+    val action: String,
+    val target: String,
+    val rationale: String,
+    val decidedAt: String,
+    val outcomes: List<OutcomeResponse>,
+) {
+    companion object {
+        fun from(entry: LedgerEntry) =
+            PrecedingDecisionResponse(
+                id = entry.decision.id,
+                decisionRef = entry.decision.decisionRef,
+                runId = entry.run.id,
+                agentId = entry.run.agentId,
+                kind = entry.decision.kind.wireName,
+                action = entry.decision.action,
+                target = entry.decision.target,
+                rationale = entry.decision.rationale,
+                decidedAt = entry.decision.decidedAt.toString(),
+                outcomes = entry.decision.outcomes.map(OutcomeResponse::of),
             )
     }
 }

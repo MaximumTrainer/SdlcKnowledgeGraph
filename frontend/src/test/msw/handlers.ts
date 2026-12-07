@@ -36,6 +36,10 @@ export const handlers = [
   }),
   // Every source within its window: the pages that show lag (#93) have nothing to warn about.
   http.get('/api/v1/freshness', () => HttpResponse.json({ sources: [] })),
+  // A node no agent has acted on (#78): its page shows an empty agent activity panel.
+  http.get('/api/v1/graph/agent-activity', () =>
+    HttpResponse.json({ items: [], truncated: false, truncatedByPolicy: 0 })
+  ),
   // A node that has never changed (#33): its page shows its history with nothing earlier in it.
   http.get('/api/v1/lifecycle/history', ({ request }) =>
     HttpResponse.json({

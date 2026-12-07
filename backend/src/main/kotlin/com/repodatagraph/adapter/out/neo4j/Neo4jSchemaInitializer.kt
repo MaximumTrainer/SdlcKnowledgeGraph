@@ -70,6 +70,11 @@ class Neo4jSchemaInitializer(
                 "CREATE INDEX changeevent_event_id IF NOT EXISTS FOR (n:${ChangeLogCypher.LABEL}) ON (n.${Neo4jDerivedEventLog.EVENT_ID})",
             ).run()
 
+        // An outcome finds the decision it names by its correlation id (#78).
+        neo4jClient
+            .query("CREATE INDEX decision_ref IF NOT EXISTS FOR (n:Decision) ON (n.decisionRef)")
+            .run()
+
         LogEvents.ontologyConstraintsEnsured(registry.allNodeTypes().size)
     }
 }

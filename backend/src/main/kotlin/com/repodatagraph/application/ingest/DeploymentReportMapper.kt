@@ -70,6 +70,7 @@ class DeploymentReportMapper(
                     "environmentId" to environment.key,
                     "deployedBy" to report.deployedBy,
                     "status" to report.status,
+                    "decisionRef" to report.decisionRef,
                 )
             val deployment = identityResolver.keyFor(DEPLOYMENT, deploymentProps)
 

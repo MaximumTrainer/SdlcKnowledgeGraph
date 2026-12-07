@@ -1,5 +1,6 @@
 package com.repodatagraph.config
 
+import com.repodatagraph.application.agents.OutcomeLinker
 import com.repodatagraph.application.proposals.ProposalApplier
 import com.repodatagraph.application.proposals.ProposalService
 import com.repodatagraph.application.proposals.ProposalValidator
@@ -35,6 +36,7 @@ class ProposalConfig {
         properties: ProposalProperties,
         metrics: ProposalMetrics,
         clock: Clock,
+        outcomes: OutcomeLinker,
     ): ProposalService =
         ProposalService(
             validator = validator,
@@ -49,5 +51,6 @@ class ProposalConfig {
             settings = properties.settings(),
             metrics = metrics,
             clock = clock,
+            outcomes = outcomes,
         )
 }

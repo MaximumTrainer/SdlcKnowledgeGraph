@@ -64,6 +64,9 @@ enum class AuthzAction(
 
     /** Accepting or rejecting a proposal (#74): a person's decision, never an agent's. */
     REVIEW("review"),
+
+    /** Recording a run or a decision in the agent ledger (#78): an agent's or a service's, never a person's. */
+    RECORD("record"),
     ;
 
     companion object {

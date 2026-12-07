@@ -33,3 +33,4 @@ record, not an edit to the old one.
 | [0023](./0023-the-change-feed-is-logged-in-the-write-transaction) | The change feed is a log written in the write's own transaction | Accepted |
 | [0024](./0024-derived-lifecycle-events-are-published-by-the-graph) | Derived lifecycle events are published by the graph, not recomputed by consumers | Accepted |
 | [0025](./0025-agents-propose-facts-and-people-decide) | Agents propose facts, and people decide them | Accepted |
+| [0026](./0026-agents-record-what-they-did-in-a-decision-ledger) | Agents record what they did in a decision ledger | Accepted |

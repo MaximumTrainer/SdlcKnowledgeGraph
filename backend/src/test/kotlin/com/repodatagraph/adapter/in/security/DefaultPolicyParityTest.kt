@@ -73,7 +73,9 @@ class DefaultPolicyParityTest {
         scopes: Set<String>,
         document: String? = null,
     ): List<Decision> {
-        val subject = Subject("dan", SubjectKind.USER, scopes)
+        // Only an agent or a service records in the ledger (#78, agents.ledger): its parity is an agent's.
+        val kind = if (method == "POST" && path.startsWith("/api/v1/agent-runs")) SubjectKind.AGENT else SubjectKind.USER
+        val subject = Subject("dan", kind, scopes)
         val resource = RouteAuthz.resource(method, path, { "Repository:sample" }, document)
         return RouteAuthz.actions(method, path, requirement, document).map { policy.decide(AuthzRequest(subject, it, resource)) }
     }

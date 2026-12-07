@@ -1,6 +1,29 @@
 {
   "components" : {
     "schemas" : {
+      "ActivityItemResponse" : {
+        "properties" : {
+          "citedCount" : {
+            "description" : "How many facts the decision cited, those withheld from the reader included",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "decision" : {
+            "$ref" : "#/components/schemas/DecisionResponse"
+          },
+          "outcomes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/OutcomeResponse"
+            },
+            "type" : "array"
+          },
+          "run" : {
+            "$ref" : "#/components/schemas/RunResponse"
+          }
+        },
+        "required" : [ "citedCount", "decision", "outcomes", "run" ],
+        "type" : "object"
+      },
       "AffectedNodeResponse" : {
         "properties" : {
           "confidence" : {
@@ -25,6 +48,25 @@
           }
         },
         "required" : [ "confidence", "distance", "inferred", "node", "path" ],
+        "type" : "object"
+      },
+      "AgentActivityResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ActivityItemResponse"
+            },
+            "type" : "array"
+          },
+          "truncated" : {
+            "type" : "boolean"
+          },
+          "truncatedByPolicy" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "items", "truncated", "truncatedByPolicy" ],
         "type" : "object"
       },
       "AppliedEdgeDto" : {
@@ -723,6 +765,20 @@
         "required" : [ "capabilities", "enabled", "freshness", "health", "name", "sourceSystem", "syncing", "version" ],
         "type" : "object"
       },
+      "ConsultedRequest" : {
+        "properties" : {
+          "nodeIds" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
+          },
+          "query" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "ContextPackBudget" : {
         "properties" : {
           "maxBytes" : {
@@ -1018,6 +1074,152 @@
           }
         },
         "required" : [ "codeowners", "defaultBranch", "topics", "url" ],
+        "type" : "object"
+      },
+      "DecisionCitationResponse" : {
+        "properties" : {
+          "confidenceSeen" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "nodeId" : {
+            "type" : "string"
+          },
+          "observedAtSeen" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "query" : {
+            "type" : [ "string", "null" ]
+          },
+          "validToSeen" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "nodeId" ],
+        "type" : "object"
+      },
+      "DecisionEdge" : {
+        "properties" : {
+          "fromId" : {
+            "type" : "string"
+          },
+          "query" : {
+            "type" : [ "string", "null" ]
+          },
+          "toId" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "fromId", "toId", "type" ],
+        "type" : "object"
+      },
+      "DecisionRequest" : {
+        "properties" : {
+          "action" : {
+            "maxLength" : 200,
+            "type" : [ "string", "null" ]
+          },
+          "citedEdges" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DecisionEdge"
+            },
+            "type" : [ "array", "null" ]
+          },
+          "cites" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/JsonNode"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "kind" : {
+            "enum" : [ "act", "abstain", "propose", "escalate" ],
+            "type" : [ "string", "null" ]
+          },
+          "rationale" : {
+            "maxLength" : 2000,
+            "type" : [ "string", "null" ]
+          },
+          "riskAssessment" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RiskAssessment"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "target" : {
+            "description" : "The id of the node acted on, Type:key",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "DecisionResponse" : {
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "agentId" : {
+            "type" : "string"
+          },
+          "citedEdges" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DecisionEdge"
+            },
+            "type" : "array"
+          },
+          "cites" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DecisionCitationResponse"
+            },
+            "type" : "array"
+          },
+          "decidedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "decisionRef" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "outcomes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/OutcomeResponse"
+            },
+            "type" : "array"
+          },
+          "rationale" : {
+            "type" : "string"
+          },
+          "riskAssessment" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RiskAssessment"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "runId" : {
+            "type" : "string"
+          },
+          "target" : {
+            "type" : "string"
+          },
+          "trailer" : {
+            "description" : "The line to paste into a commit message or a pull request body, so the outcome names this decision",
+            "type" : "string"
+          }
+        },
+        "required" : [ "action", "agentId", "citedEdges", "cites", "decidedAt", "decisionRef", "id", "kind", "outcomes", "rationale", "runId", "target", "trailer" ],
         "type" : "object"
       },
       "DeliveryAttempt" : {
@@ -1439,6 +1641,15 @@
           }
         },
         "required" : [ "detail", "kind" ],
+        "type" : "object"
+      },
+      "FinishRequest" : {
+        "properties" : {
+          "status" : {
+            "enum" : [ "succeeded", "failed", "abandoned" ],
+            "type" : [ "string", "null" ]
+          }
+        },
         "type" : "object"
       },
       "FreshnessPolicyResponse" : {
@@ -2032,6 +2243,22 @@
         "required" : [ "edgeTypes", "environments", "nodeTypes", "provenance", "sources", "templates", "version" ],
         "type" : "object"
       },
+      "OutcomeResponse" : {
+        "properties" : {
+          "nodeId" : {
+            "type" : "string"
+          },
+          "observedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "outcomeKind" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "nodeId", "observedAt", "outcomeKind" ],
+        "type" : "object"
+      },
       "OwnerLinkResponse" : {
         "description" : "An OWNS_RESOURCE: who owns the resource, on which rule, and who said so",
         "properties" : {
@@ -2379,6 +2606,45 @@
         "required" : [ "id", "kind", "scopes", "teams" ],
         "type" : "object"
       },
+      "PrecedingDecisionResponse" : {
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "agentId" : {
+            "type" : "string"
+          },
+          "decidedAt" : {
+            "type" : "string"
+          },
+          "decisionRef" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "outcomes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/OutcomeResponse"
+            },
+            "type" : "array"
+          },
+          "rationale" : {
+            "type" : "string"
+          },
+          "runId" : {
+            "type" : "string"
+          },
+          "target" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "action", "agentId", "decidedAt", "decisionRef", "id", "kind", "outcomes", "rationale", "runId", "target" ],
+        "type" : "object"
+      },
       "PropertyResponse" : {
         "properties" : {
           "deprecated" : {
@@ -2498,6 +2764,10 @@
             "format" : "double",
             "type" : [ "number", "null" ]
           },
+          "decisionRef" : {
+            "description" : "The agent decision this proposal carries out (#78), as record_decision answered it",
+            "type" : [ "string", "null" ]
+          },
           "evidence" : {
             "description" : "Where it was found: files, lines or links",
             "example" : [ "build.gradle.kts:42" ],
@@ -2548,6 +2818,10 @@
             "type" : [ "string", "null" ]
           },
           "decidedBy" : {
+            "type" : [ "string", "null" ]
+          },
+          "decisionRef" : {
+            "description" : "The agent decision this proposal carries out (#78)",
             "type" : [ "string", "null" ]
           },
           "evidence" : {
@@ -2938,6 +3212,115 @@
             "uniqueItems" : true
           }
         },
+        "type" : "object"
+      },
+      "RiskAssessment" : {
+        "properties" : {
+          "blastRadiusNodes" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "maxConfidence" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "minConfidence" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "truncated" : {
+            "type" : [ "boolean", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "RunListResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RunResponse"
+            },
+            "type" : "array"
+          },
+          "nextCursor" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "items" ],
+        "type" : "object"
+      },
+      "RunRequest" : {
+        "properties" : {
+          "externalRef" : {
+            "description" : "A link to the run where it ran, such as the workflow run's URL",
+            "type" : [ "string", "null" ]
+          },
+          "goal" : {
+            "description" : "What the run is for, in a sentence",
+            "maxLength" : 1000,
+            "type" : [ "string", "null" ]
+          },
+          "host" : {
+            "description" : "Where it runs: github-actions, a laptop, mcp",
+            "maxLength" : 100,
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "RunResponse" : {
+        "properties" : {
+          "actorId" : {
+            "type" : [ "string", "null" ]
+          },
+          "agentId" : {
+            "type" : "string"
+          },
+          "agentKind" : {
+            "type" : "string"
+          },
+          "decisionCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "decisions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DecisionResponse"
+            },
+            "type" : [ "array", "null" ]
+          },
+          "externalRef" : {
+            "type" : [ "string", "null" ]
+          },
+          "finishedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "goal" : {
+            "type" : "string"
+          },
+          "host" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "onBehalfOf" : {
+            "type" : [ "string", "null" ]
+          },
+          "queryCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "startedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "agentId", "agentKind", "decisionCount", "goal", "host", "id", "queryCount", "startedAt", "status" ],
         "type" : "object"
       },
       "ScoringResponse" : {
@@ -3620,6 +4003,13 @@
               "type" : "null"
             } ]
           },
+          "precedingDecisions" : {
+            "description" : "What agents decided about the repository or artifact before it failed, newest first (#78)",
+            "items" : {
+              "$ref" : "#/components/schemas/PrecedingDecisionResponse"
+            },
+            "type" : "array"
+          },
           "precedingSuccessfulDeployment" : {
             "oneOf" : [ {
               "$ref" : "#/components/schemas/DeploymentRecordResponse"
@@ -3644,7 +4034,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "changedDependencies", "deployedAt", "deployment", "reasons", "status" ],
+        "required" : [ "changedDependencies", "deployedAt", "deployment", "precedingDecisions", "reasons", "status" ],
         "type" : "object"
       },
       "WorkItemDeploymentsResponse" : {
@@ -3707,6 +4097,224 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/v1/agent-runs" : {
+      "get" : {
+        "operationId" : "runs",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "agentId",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "since",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RunListResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The runs, newest first, filtered by agent, status and start",
+        "tags" : [ "Agent runs" ]
+      },
+      "post" : {
+        "description" : "Only an agent or a service starts a run, and it owns it. Send the run's id as X-Sdlc-Run-Id on /graphql/agent and /mcp and what those queries answer is recorded as consulted.",
+        "operationId" : "start",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RunRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RunResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Start a run",
+        "tags" : [ "Agent runs" ]
+      }
+    },
+    "/api/v1/agent-runs/{id}" : {
+      "get" : {
+        "description" : "A citation of a type the reader may not see is left out.",
+        "operationId" : "run_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RunResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "One run with its decisions, their citations and their outcomes",
+        "tags" : [ "Agent runs" ]
+      }
+    },
+    "/api/v1/agent-runs/{id}/consulted" : {
+      "post" : {
+        "operationId" : "consulted",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConsultedRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Record node ids a query elsewhere answered as consulted by the run",
+        "tags" : [ "Agent runs" ]
+      }
+    },
+    "/api/v1/agent-runs/{id}/decisions" : {
+      "post" : {
+        "description" : "Each citation is stamped with the cited node's confidence and observation time as they stand. cites \"auto\" cites what the run consulted. 404 names every target or citation the graph does not hold. The answer's trailer goes in the commit or pull request the decision leads to.",
+        "operationId" : "decide",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DecisionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DecisionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Record a decision in a run",
+        "tags" : [ "Agent runs" ]
+      }
+    },
+    "/api/v1/agent-runs/{id}/finish" : {
+      "post" : {
+        "description" : "409 when it is finished already.",
+        "operationId" : "finish",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinishRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RunResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Finish a run, once",
+        "tags" : [ "Agent runs" ]
+      }
+    },
     "/api/v1/agent/queries" : {
       "get" : {
         "description" : "POST one to /graphql/agent as {\"id\": \"<id or name>\", \"variables\": {...}}, or in the Apollo APQ form {\"extensions\": {\"persistedQuery\": {\"version\": 1, \"sha256Hash\": \"<id>\"}}}.",
@@ -4004,7 +4612,7 @@
     },
     "/api/v1/connectors/{name}/runs" : {
       "get" : {
-        "operationId" : "runs",
+        "operationId" : "runs_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "name",
@@ -4279,6 +4887,55 @@
         },
         "summary" : "Each source's last successful sync and its lag against the source's freshness window",
         "tags" : [ "Freshness" ]
+      }
+    },
+    "/api/v1/graph/agent-activity" : {
+      "get" : {
+        "description" : "depth=1 takes in the decisions about the node's neighbours too. Each comes with its run, how many facts it cited and what came of it. A citation the reader may not see is left out and counted in truncatedByPolicy.",
+        "operationId" : "activity",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "nodeId",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "depth",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "since",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgentActivityResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The decisions that acted on or cited a node, newest first",
+        "tags" : [ "Agent runs" ]
       }
     },
     "/api/v1/graph/cloud-resources" : {
@@ -6851,5 +7508,8 @@
   }, {
     "description" : "The authorisation policy in force, and what it decides for the caller",
     "name" : "Policy"
+  }, {
+    "description" : "What agents did, why, on what evidence, and what came of it",
+    "name" : "Agent runs"
   } ]
 }

@@ -49,3 +49,14 @@ agent_review_denial := {
 	input.subject.kind == "agent"
 	input.action == "review"
 }
+
+# The decision ledger (#78, ADR-0026): an agent or a service records its runs and what it decided in
+# them. A person is not an agent run, whatever their role. Which kinds of subject may record is data,
+# data.sdlc.config.ledger.recorder_kinds; any other kind, the anonymous reader included, is refused.
+agent_ledger_denial := {
+	"policy": "agents.ledger",
+	"reason": "only an agent or a service records runs and decisions; a person is not an agent run",
+} if {
+	input.action == "record"
+	not input.subject.kind in object.get(data.sdlc.config, ["ledger", "recorder_kinds"], [])
+}

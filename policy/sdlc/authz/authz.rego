@@ -22,7 +22,8 @@ import rego.v1
 
 # The actions the policy decides. Anything else is refused.
 # propose and review (#74, ADR-0025) are a fact proposed for a person to decide, and that decision.
-actions := {"read", "query", "create", "update", "delete", "link", "sync", "admin", "propose", "review"}
+# record (#78, ADR-0026) is an agent or service writing what it did to the decision ledger.
+actions := {"read", "query", "create", "update", "delete", "link", "sync", "admin", "propose", "review", "record"}
 
 reads := {"read", "query"}
 
@@ -45,6 +46,8 @@ denial := d if {
 	d := agent_subscription_denial
 } else := d if {
 	d := agent_review_denial
+} else := d if {
+	d := agent_ledger_denial
 } else := d if {
 	d := service_denial
 } else := d if {

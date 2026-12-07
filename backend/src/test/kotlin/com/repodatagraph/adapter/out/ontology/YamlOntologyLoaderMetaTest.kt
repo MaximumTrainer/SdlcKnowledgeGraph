@@ -31,6 +31,8 @@ class YamlOntologyLoaderMetaTest {
                 "ChangeEvent",
                 "Subscription",
                 "Proposal",
+                "AgentRun",
+                "Decision",
             ),
             meta,
         )

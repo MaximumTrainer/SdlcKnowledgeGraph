@@ -183,6 +183,7 @@ class Neo4jProposalStore(
             "decidedBy" to proposal.decidedBy,
             "reason" to proposal.reason,
             "supersedes" to proposal.supersedes,
+            "decisionRef" to proposal.decisionRef,
         )
 
     private fun payloadJson(payload: ProposalPayload): Map<String, Any?> =
@@ -222,6 +223,7 @@ class Neo4jProposalStore(
             reason = p["reason"]?.toString(),
             supersedes = p["supersedes"]?.toString(),
             warnings = strings(p["warnings"]),
+            decisionRef = p["decisionRef"]?.toString(),
         )
     }
 

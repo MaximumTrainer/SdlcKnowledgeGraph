@@ -1,5 +1,5 @@
 {
-  "ontologyVersion": "1.13.0",
+  "ontologyVersion": "1.14.0",
   "tools": [
     {
       "name": "describe_ontology",
@@ -55,7 +55,9 @@
               "ServicePrincipal",
               "ChangeEvent",
               "Subscription",
-              "Proposal"
+              "Proposal",
+              "AgentRun",
+              "Decision"
             ],
             "description": "Only nodes of this type"
           },
@@ -136,7 +138,9 @@
               "ServicePrincipal",
               "ChangeEvent",
               "Subscription",
-              "Proposal"
+              "Proposal",
+              "AgentRun",
+              "Decision"
             ],
             "description": "The node's type"
           },
@@ -206,7 +210,11 @@
               "TRACKED_IN",
               "PRODUCED",
               "PROPOSED_BY",
-              "SUPERSEDES"
+              "SUPERSEDES",
+              "HAS_DECISION",
+              "CITES",
+              "ACTED_ON",
+              "OUTCOME_OF"
             ],
             "description": "Only edges of this type"
           }
@@ -265,7 +273,11 @@
                 "TRACKED_IN",
                 "PRODUCED",
                 "PROPOSED_BY",
-                "SUPERSEDES"
+                "SUPERSEDES",
+                "HAS_DECISION",
+                "CITES",
+                "ACTED_ON",
+                "OUTCOME_OF"
               ]
             },
             "description": "Only along these edge types"
@@ -299,7 +311,9 @@
                 "ServicePrincipal",
                 "ChangeEvent",
                 "Subscription",
-                "Proposal"
+                "Proposal",
+                "AgentRun",
+                "Decision"
               ]
             },
             "description": "Only to these node types"
@@ -488,7 +502,11 @@
                 "TRACKED_IN",
                 "PRODUCED",
                 "PROPOSED_BY",
-                "SUPERSEDES"
+                "SUPERSEDES",
+                "HAS_DECISION",
+                "CITES",
+                "ACTED_ON",
+                "OUTCOME_OF"
               ]
             },
             "description": "Only walk these edge types"
@@ -522,7 +540,9 @@
                 "ServicePrincipal",
                 "ChangeEvent",
                 "Subscription",
-                "Proposal"
+                "Proposal",
+                "AgentRun",
+                "Decision"
               ]
             },
             "description": "Only reach these node types"
@@ -687,7 +707,9 @@
                 "ServicePrincipal",
                 "ChangeEvent",
                 "Subscription",
-                "Proposal"
+                "Proposal",
+                "AgentRun",
+                "Decision"
               ]
             },
             "description": "Only changes to these node types, and to edges touching them"
@@ -857,6 +879,209 @@
           "kind",
           "payload",
           "confidence"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "start_run",
+      "title": "Start a run",
+      "description": "Start a run before you act: the decisions you record go in it. Answers the runId; pass it to record_decision and finish_run, or have your host send it as X-Sdlc-Run-Id so what your read tools answer is recorded as consulted.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "goal": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "What the run is for, in a sentence"
+          },
+          "host": {
+            "type": "string",
+            "description": "Where you run, such as github-actions; mcp when omitted"
+          },
+          "externalRef": {
+            "type": "string",
+            "description": "A link to the run where it ran, such as a workflow run's URL"
+          }
+        },
+        "required": [
+          "goal"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "record_decision",
+      "title": "Record a decision",
+      "description": "Record what you did or deliberately did not do, on which node, why, and the facts you relied on. Answers the trailer to paste on its own line in the commit message or pull request body it leads to, so what came of it is linked back. The ledger keeps the rationale you give; never put prompts or secrets in it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "description": "The run, as start_run answered it; the run your host set with X-Sdlc-Run-Id when omitted"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "act",
+              "abstain",
+              "propose",
+              "escalate"
+            ],
+            "description": "Acted, declined, proposed a fact, or handed to a person"
+          },
+          "action": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "What, such as open-pr or promote"
+          },
+          "target": {
+            "type": "string",
+            "description": "The node acted on, Type:key"
+          },
+          "rationale": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Why, in a sentence or two"
+          },
+          "cites": {
+            "description": "The facts you relied on, or \"auto\" for every node your read tools answered inside the run",
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "nodeId": {
+                      "type": "string",
+                      "description": "A node you relied on, Type:key"
+                    },
+                    "query": {
+                      "type": "string",
+                      "description": "The tool or query that answered it, such as blast_radius"
+                    }
+                  },
+                  "required": [
+                    "nodeId"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The facts, each with the query that found it"
+              }
+            ]
+          },
+          "citedEdges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "description": "The relationship's type, such as DEPENDS_ON"
+                },
+                "fromId": {
+                  "type": "string",
+                  "description": "Its from end, Type:key"
+                },
+                "toId": {
+                  "type": "string",
+                  "description": "Its to end, Type:key"
+                }
+              },
+              "required": [
+                "type",
+                "fromId",
+                "toId"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Relationships you relied on"
+          },
+          "riskAssessment": {
+            "type": "object",
+            "properties": {
+              "blastRadiusNodes": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "How many nodes the change reaches"
+              },
+              "maxConfidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "The highest confidence among the facts weighed"
+              },
+              "minConfidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "The lowest"
+              },
+              "truncated": {
+                "type": "boolean",
+                "description": "Whether the answer weighed was cut short"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "kind",
+          "action",
+          "target",
+          "rationale"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "finish_run",
+      "title": "Finish a run",
+      "description": "Finish the run, once. A run left open is marked abandoned after the run timeout.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "description": "The run, as start_run answered it; the run your host set with X-Sdlc-Run-Id when omitted"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed",
+              "abandoned"
+            ],
+            "description": "How it ended"
+          }
+        },
+        "required": [
+          "status"
         ],
         "additionalProperties": false
       },
@@ -1488,6 +1713,13 @@
                   "SUCCESS",
                   "FAILED"
                 ]
+              },
+              "decisionRef": {
+                "type": "string",
+                "description": "Correlation id of the agent decision that led to this deployment",
+                "examples": [
+                  "3f2e1d0c-9b8a-4766-8544-332211009988"
+                ]
               }
             },
             "required": [
@@ -2109,6 +2341,13 @@
                 "examples": [
                   "Payments Support"
                 ]
+              },
+              "decisionRef": {
+                "type": "string",
+                "description": "Correlation id of the agent decision the incident is attributed to, from a custom field",
+                "examples": [
+                  "3f2e1d0c-9b8a-4766-8544-332211009988"
+                ]
               }
             },
             "required": [
@@ -2468,6 +2707,13 @@
                 "description": "The head branch, e.g. chorus/CH-42-retry-webhook",
                 "examples": [
                   "chorus/CH-42-retry-webhook"
+                ]
+              },
+              "decisionRef": {
+                "type": "string",
+                "description": "Correlation id of the agent decision that opened it, from an Sdlc-Decision line in its body",
+                "examples": [
+                  "3f2e1d0c-9b8a-4766-8544-332211009988"
                 ]
               }
             },

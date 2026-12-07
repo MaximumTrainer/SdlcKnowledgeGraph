@@ -5,12 +5,14 @@ import com.repodatagraph.domain.exception.NodeNotFoundException
 import com.repodatagraph.domain.model.GraphNode
 import com.repodatagraph.domain.model.ImpactResult
 import com.repodatagraph.domain.model.ImpactSpec
+import com.repodatagraph.domain.model.LedgerEntry
 import com.repodatagraph.domain.model.NodeKey
 import com.repodatagraph.domain.model.OwnersResult
 import com.repodatagraph.domain.model.WhyFailedResult
 import com.repodatagraph.domain.model.nodeIdParameter
 import com.repodatagraph.domain.ontology.OntologyRegistry
 import com.repodatagraph.domain.port.`in`.ImpactUseCase
+import com.repodatagraph.domain.port.out.AgentLedgerStore
 import com.repodatagraph.domain.port.out.GraphStore
 import com.repodatagraph.domain.port.out.ImpactQueryPort
 import org.springframework.stereotype.Service
@@ -29,6 +31,8 @@ class ImpactAnalysisService(
     private val traversals: TraversalFilterBuilder,
     private val analyser: WhyFailedAnalyser,
     private val ownerResolver: OwnerResolver,
+    /** The agent decision ledger (#78), for what agents did before a deployment failed; absent in a slice. */
+    private val ledger: AgentLedgerStore? = null,
 ) : ImpactUseCase {
     override fun impact(spec: ImpactSpec): ImpactResult {
         val root = resolve(spec.nodeId, "nodeId")
@@ -49,7 +53,25 @@ class ImpactAnalysisService(
     override fun whyDeploymentFailed(deploymentId: String): WhyFailedResult {
         val key = deploymentKey(deploymentId)
         val facts = queries.deploymentFacts(key, DEPENDENCY_DEPTH) ?: throw NodeNotFoundException(listOf(key))
-        return analyser.analyse(facts)
+        val result = analyser.analyse(facts)
+        return ledger?.let { result.copy(precedingDecisions = precedingDecisions(it, result)) } ?: result
+    }
+
+    /**
+     * What agents did to the deployment's repository or artifact (#78 FR6), after the last success and
+     * up to the deployment, and the decisions the deployment itself is the outcome of.
+     */
+    private fun precedingDecisions(
+        ledger: AgentLedgerStore,
+        result: WhyFailedResult,
+    ): List<LedgerEntry> {
+        val targets = listOfNotNull(result.repository?.key?.id, result.artifact?.key?.id).toSet()
+        return ledger.precedingDecisions(
+            targets,
+            result.deployment.key.id,
+            result.precedingSuccessfulDeployment?.deployedAt,
+            result.deployedAt,
+        )
     }
 
     override fun owners(nodeId: String): OwnersResult {

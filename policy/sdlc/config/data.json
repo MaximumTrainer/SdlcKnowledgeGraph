@@ -10,6 +10,7 @@
     "sync": ["graph:write"],
     "propose": ["graph:write"],
     "review": ["graph:write"],
+    "record": ["graph:read"],
     "admin": ["graph:admin", "graph:write"]
   },
   "roles": {
@@ -28,6 +29,8 @@
   "anonymous_clearance": "restricted",
   "service_may_delete": true,
   "agent_api": { "refused_kinds": ["user"] },
+  "attribution_actions": ["record"],
+  "ledger": { "recorder_kinds": ["agent", "service"] },
   "agent_actions": {
     "rollback": { "max_age_minutes": 60 }
   }

@@ -2,6 +2,7 @@ package com.repodatagraph.adapter.`in`.mcp
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.repodatagraph.domain.model.ConsultedIds
 import java.util.Base64
 
 /**
@@ -50,13 +51,105 @@ class McpToolCalls(
         return when {
             missing != null -> refused("$missing is required")
             tool == PROPOSE_FACT -> propose(arguments, caller)
+            tool in RUN_TOOLS -> runTool(tool, arguments, caller)
             tool == DESCRIBE -> describe(caller)
             tool.startsWith(UPSERT) && TYPE.matches(tool.removePrefix(UPSERT)) -> upsert(tool.removePrefix(UPSERT), arguments, caller)
-            tool == CONTEXT_PACK && request != null -> pack(api.call(request, caller))
-            tool == WATCH_CHANGES && request != null -> changes(api.call(request, caller))
-            request != null -> answer(api.call(request, caller), hint = HINTS[tool])
+            request != null -> read(tool, request, caller)
             else -> refused("no tool named $tool")
         }
+    }
+
+    /** A read tool's request made, and its answer read as that tool's. */
+    private fun read(
+        tool: String,
+        request: ApiCall,
+        caller: McpCaller,
+    ): ToolOutcome {
+        val answer = api.call(request, caller)
+        return when (tool) {
+            CONTEXT_PACK -> consulted(tool, pack(answer), caller)
+            WATCH_CHANGES -> changes(answer)
+            else -> consulted(tool, answer(answer, hint = HINTS[tool]), caller)
+        }
+    }
+
+    /**
+     * Inside a run (#78 FR3), the nodes a read tool answered are recorded as consulted by it, a context
+     * pack's `[nN]` citations as the node ids they stand for (ADR-0022). The answer stands whatever the
+     * ledger makes of it.
+     */
+    private fun consulted(
+        tool: String,
+        outcome: ToolOutcome,
+        caller: McpCaller,
+    ): ToolOutcome {
+        val run = caller.runId
+        val ids =
+            (outcome.structured?.get("citations") as? List<*>)
+                .orEmpty()
+                .mapNotNull { (it as? Citation)?.id }
+                .filter(ConsultedIds::isNodeId)
+                .distinct()
+        if (run != null && !outcome.isError && ids.isNotEmpty()) {
+            api.call(ApiCall("POST", "$AGENT_RUNS/$run/consulted", body = mapOf("nodeIds" to ids, "query" to tool)), caller)
+        }
+        return outcome
+    }
+
+    /**
+     * The ledger's tools (#78 FR9): `start_run`, `record_decision` and `finish_run`, each the REST request
+     * it stands for. The run is the one named, or the one the host set on the session.
+     */
+    private fun runTool(
+        tool: String,
+        arguments: Map<String, Any?>,
+        caller: McpCaller,
+    ): ToolOutcome {
+        val run = text(arguments["runId"]) ?: caller.runId
+        val body = arguments - "runId"
+        return when {
+            tool == START_RUN -> startRun(arguments, caller)
+            run == null -> refused("runId is required: name the run, or set $RUN_HEADER")
+            tool == RECORD_DECISION -> recorded(api.call(ApiCall("POST", "$AGENT_RUNS/$run/decisions", body = body), caller))
+            else -> finished(api.call(ApiCall("POST", "$AGENT_RUNS/$run/finish", body = body.body("status")), caller))
+        }
+    }
+
+    /** A decision recorded, answered with its ids and the trailer to paste. */
+    private fun recorded(answer: ApiAnswer): ToolOutcome {
+        if (!answer.ok) return failure(answer)
+        val result = objectMapper.createObjectNode()
+        result.put("decisionId", answer.body.path("id").asText())
+        result.put("decisionRef", answer.body.path("decisionRef").asText())
+        result.put("trailer", answer.body.path("trailer").asText())
+        return success(result, TRAILER_HINT)
+    }
+
+    private fun finished(answer: ApiAnswer): ToolOutcome {
+        if (!answer.ok) return failure(answer)
+        val result = objectMapper.createObjectNode()
+        result.put("runId", answer.body.path("id").asText())
+        result.put("status", answer.body.path("status").asText())
+        return success(result)
+    }
+
+    private fun startRun(
+        arguments: Map<String, Any?>,
+        caller: McpCaller,
+    ): ToolOutcome {
+        val body = linkedMapOf<String, Any?>("goal" to arguments["goal"], "host" to (text(arguments["host"]) ?: MCP_HOST))
+        arguments["externalRef"]?.let { body["externalRef"] = it }
+        val answer = api.call(ApiCall("POST", AGENT_RUNS, body = body), caller)
+        if (!answer.ok) return failure(answer)
+        val result = objectMapper.createObjectNode()
+        val id = answer.body.path("id").asText()
+        result.put("runId", id)
+        result.put("status", answer.body.path("status").asText())
+        return success(
+            result,
+            "Pass runId $id to record_decision and finish_run, or have your host send $RUN_HEADER: $id on this session, " +
+                "so what your read tools answer is recorded as consulted and record_decision can cite it with cites \"auto\".",
+        )
     }
 
     /** The ontology and the persisted queries together: everything an agent needs to know what to ask. */
@@ -235,6 +328,18 @@ class McpToolCalls(
         private const val CONFLICT = 409
         private const val GONE = 410
         private const val WATCH_CHANGES = "watch_changes"
+        private const val AGENT_RUNS = "/api/v1/agent-runs"
+        private const val START_RUN = "start_run"
+        private const val RECORD_DECISION = "record_decision"
+        private const val FINISH_RUN = "finish_run"
+        private const val MCP_HOST = "mcp"
+        const val RUN_HEADER = "X-Sdlc-Run-Id"
+        private const val TRAILER_HINT =
+            "Put the trailer on its own line at the end of the commit message or pull request body this decision leads to, " +
+                "or decisionRef in the deployment report, so what came of it is linked to it."
+
+        /** The ledger's tools (#78), which any agent may call. */
+        val RUN_TOOLS = setOf(START_RUN, RECORD_DECISION, FINISH_RUN)
         private const val CURSOR_EXPIRED = "cursor_expired"
         private val TYPE = Regex("^[A-Z][A-Za-z0-9]*$")
 

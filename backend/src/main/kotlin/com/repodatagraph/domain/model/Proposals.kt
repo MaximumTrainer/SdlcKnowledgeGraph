@@ -80,6 +80,8 @@ data class Proposal(
     val reason: String? = null,
     val supersedes: String? = null,
     val warnings: List<String> = emptyList(),
+    /** The agent decision this proposal carries out (#78); its acceptance or rejection is that decision's outcome. */
+    val decisionRef: String? = null,
 ) {
     /** The source system its provenance names: the proposer, unless a person proposed it. */
     val sourceSystem: String get() = sourceSystemOf(proposedByKind, proposedBy)
@@ -118,6 +120,7 @@ data class ProposalSubmission(
     val rationale: String? = null,
     val evidence: List<String> = emptyList(),
     val force: Boolean = false,
+    val decisionRef: String? = null,
 )
 
 /** The fact an accepted proposal wrote: the node's id, or for a relationship its target key and the edge. */
