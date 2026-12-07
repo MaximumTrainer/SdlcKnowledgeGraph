@@ -64,14 +64,15 @@ Feature: least privilege on the graph
   Scenario: every route is guarded
     When the route-guard test enumerates all mapped routes
     Then each route has a declared scope requirement or is on the explicit public allowlist:
-      | method | route                         | why                                                   |
-      | GET    | /api/v1/ontology              | the model, not the data in it; any caller may read it |
-      | GET    | /api/v1/ontology/nodes/{type} | the model, not the data in it; any caller may read it |
-      | POST   | /api/v1/ingest/deployment     | guarded by its own ingest token                       |
-      | POST   | /api/v1/ingest/seed           | guarded by its own ingest token                       |
-      | POST   | /api/v1/webhooks/{name}       | guarded by the sender's signature                     |
-      | *      | /error                        | where the container forwards a request already let in |
-      | *      | /api-docs                     | the API's description, not the data in it             |
-      | *      | /api-docs.yaml                | the API's description, not the data in it             |
-      | *      | /api-docs/swagger-config      | the API's description, not the data in it             |
-      | GET    | /swagger-ui.html              | the API's description, not the data in it             |
+      | method | route                           | why                                                                     |
+      | GET    | /api/v1/ontology                | the model, not the data in it; any caller may read it                   |
+      | GET    | /api/v1/ontology/nodes/{type}   | the model, not the data in it; any caller may read it                   |
+      | GET    | /api/v1/ontology/context.jsonld | the model's JSON-LD context, not the data in it; any caller may read it |
+      | POST   | /api/v1/ingest/deployment       | guarded by its own ingest token                                         |
+      | POST   | /api/v1/ingest/seed             | guarded by its own ingest token                                         |
+      | POST   | /api/v1/webhooks/{name}         | guarded by the sender's signature                                       |
+      | *      | /error                          | where the container forwards a request already let in                   |
+      | *      | /api-docs                       | the API's description, not the data in it                               |
+      | *      | /api-docs.yaml                  | the API's description, not the data in it                               |
+      | *      | /api-docs/swagger-config        | the API's description, not the data in it                               |
+      | GET    | /swagger-ui.html                | the API's description, not the data in it                               |

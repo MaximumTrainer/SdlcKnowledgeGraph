@@ -77,11 +77,17 @@ data class ProvenanceSummary(
     val confidence: Double,
     val inferred: Boolean,
     val stale: Boolean,
+    /** When the fact ended, for one a pack shows although it has (#79, `include.retired`); null while it holds. */
+    val retiredAt: Instant? = null,
 )
 
 /**
  * A node of a pack: how far from the start its nearest path is and that path ([via]), how sure the
  * path is, and #87's impact score for it in the environment it runs in ([tier]).
+ *
+ * #79 adds what a rendering needs: [relevance], the score a pack around anchors is ranked by;
+ * whether the node is one of the pack's [anchor]s; and the properties the policy [redacted] from it,
+ * already gone from [node].
  */
 data class PackNode(
     val node: GraphNode,
@@ -93,6 +99,9 @@ data class PackNode(
     val tier: EnvironmentTier,
     val via: List<PathStep>,
     val provenance: ProvenanceSummary,
+    val relevance: Double = 0.0,
+    val anchor: Boolean = false,
+    val redacted: List<String> = emptyList(),
 )
 
 /**

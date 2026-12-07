@@ -26,9 +26,11 @@ class LoopbackGraphApiTest {
                         "requestId" to exchange.requestHeaders.getFirst("X-Request-Id"),
                         "body" to exchange.requestBody.readAllBytes().decodeToString(),
                     )
-                val answer = """{"error":"policy denied"}""".toByteArray()
-                exchange.responseHeaders.add("Content-Type", "application/json")
-                exchange.sendResponseHeaders(403, answer.size.toLong())
+                val pack = exchange.requestURI.path == "/api/v1/context-pack"
+                val answer = (if (pack) "# Context pack\n" else """{"error":"policy denied"}""").toByteArray()
+                exchange.responseHeaders.add("Content-Type", if (pack) "text/markdown;charset=UTF-8" else "application/json")
+                if (pack) exchange.responseHeaders.add("X-Sdlc-Context-Manifest", "e30=")
+                exchange.sendResponseHeaders(if (pack) 200 else 403, answer.size.toLong())
                 exchange.responseBody.use { it.write(answer) }
             }
             start()
@@ -61,5 +63,16 @@ class LoopbackGraphApiTest {
         api.call(ApiCall("GET", "/api/v1/ontology"), caller)
 
         assertEquals(null, seen[0]["authorization"])
+    }
+
+    @Test
+    fun `a pack written as text comes back as its text, with the manifest header (#79)`() {
+        val caller = McpCaller(authorization = "Bearer t", subject = "copilot", kind = "agent", requestId = null, remote = null)
+
+        val answer = api.call(ApiCall("POST", "/api/v1/context-pack", body = mapOf("format" to "markdown")), caller)
+
+        assertEquals(200, answer.status)
+        assertEquals("# Context pack\n", answer.body.asText())
+        assertEquals("e30=", answer.headers["X-Sdlc-Context-Manifest"])
     }
 }

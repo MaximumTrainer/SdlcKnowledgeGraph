@@ -200,5 +200,6 @@ object RouteAuthz {
     private const val GRAPHQL = "/graphql"
     private const val AGENT_GRAPHQL = "/graphql/agent"
     private const val MCP = "/mcp"
-    private val FILTERED_ENDPOINTS = setOf(NEIGHBOURHOOD, MCP)
+    private const val CONTEXT_PACK = "/api/v1/context-pack"
+    private val FILTERED_ENDPOINTS = setOf(NEIGHBOURHOOD, MCP, CONTEXT_PACK)
 }

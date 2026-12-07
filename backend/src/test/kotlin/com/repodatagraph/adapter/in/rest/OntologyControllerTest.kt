@@ -229,4 +229,20 @@ class OntologyControllerTest {
             .andExpect(jsonPath("$.error").value("unknown node type"))
             .andExpect(jsonPath("$.type").value("Nonsense"))
     }
+
+    @Test
+    fun `the ontology is served as a JSON-LD context, its types as classes and its edges as links (#79)`() {
+        mockMvc
+            .perform(get("/api/v1/ontology/context.jsonld"))
+            .andExpect(status().isOk)
+            .andExpect(content().contentTypeCompatibleWith("application/ld+json"))
+            .andExpect(header().string("Cache-Control", containsString("public")))
+            .andExpect(jsonPath("$['@context']['@vocab']").value("urn:sdlc:"))
+            .andExpect(jsonPath("$['@context']['sdlc']").value("urn:sdlc:"))
+            .andExpect(jsonPath("$['@context']['Repository']").value("sdlc:Repository"))
+            .andExpect(jsonPath("$['@context']['OWNED_BY']['@id']").value("sdlc:OWNED_BY"))
+            .andExpect(jsonPath("$['@context']['OWNED_BY']['@type']").value("@id"))
+            .andExpect(jsonPath("$['@context']['OWNS']['@reverse']").value("sdlc:OWNED_BY"))
+            .andExpect(jsonPath("$['@context']['OWNS']['@type']").value("@id"))
+    }
 }

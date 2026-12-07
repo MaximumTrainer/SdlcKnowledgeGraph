@@ -18,6 +18,9 @@ spring:
 
 server:
   port: 8080
+  # A Markdown context pack's manifest, with its citations, travels in a response header of up to
+  # 32 KiB (#79, docs/adr/0022); Tomcat's default 8 KiB is too small for it.
+  max-http-response-header-size: 48KB
 
 factstore:
   base-url: ${FACTSTORE_URL:http://localhost:8090}
@@ -144,6 +147,17 @@ connectors:
 # endpoint off (503) rather than leaving it open.
 ingest:
   token: ${INGEST_TOKEN:}
+
+# Context packs (#79, docs/AGENTS.md, docs/adr/0022): the largest token and byte budgets a request may
+# ask for, how many candidates a pack around anchors ranks before it stops walking, and how tokens are
+# counted. CONTEXTPACK_TOKENIZER=cl100k counts exactly with JTokkit, which must then be on the
+# classpath; the default is a dependency-free estimate. The relevance weights are under
+# contextpack.weights and contextpack.type-weights.
+contextpack:
+  max-tokens: ${CONTEXTPACK_MAX_TOKENS:8000}
+  max-bytes: ${CONTEXTPACK_MAX_BYTES:65536}
+  candidate-limit: ${CONTEXTPACK_CANDIDATE_LIMIT:5000}
+  tokenizer: ${CONTEXTPACK_TOKENIZER:heuristic}
 
 sdlc:
   read-only: ${SDLC_READ_ONLY:false}

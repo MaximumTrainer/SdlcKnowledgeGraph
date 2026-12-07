@@ -1,21 +1,32 @@
 package com.repodatagraph.adapter.`in`.rest
 
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.repodatagraph.adapter.`in`.agent.AgentRateLimiter
+import com.repodatagraph.adapter.`in`.security.PolicyRefusalAdvice
 import com.repodatagraph.domain.exception.InvalidQueryParameterException
 import com.repodatagraph.domain.exception.NodeNotFoundException
-import com.repodatagraph.domain.model.ContextPack
-import com.repodatagraph.domain.model.ContextPackQuery
-import com.repodatagraph.domain.model.EnvironmentTier
-import com.repodatagraph.domain.model.GraphEdge
-import com.repodatagraph.domain.model.GraphNode
+import com.repodatagraph.domain.exception.PolicyDeniedException
+import com.repodatagraph.domain.model.BudgetUsed
+import com.repodatagraph.domain.model.Direction
 import com.repodatagraph.domain.model.NodeKey
-import com.repodatagraph.domain.model.PackEdge
-import com.repodatagraph.domain.model.PackNode
-import com.repodatagraph.domain.model.PathStep
-import com.repodatagraph.domain.model.Provenance
-import com.repodatagraph.domain.model.ProvenanceSummary
+import com.repodatagraph.domain.model.PackBudget
+import com.repodatagraph.domain.model.PackCitation
+import com.repodatagraph.domain.model.PackExclusions
+import com.repodatagraph.domain.model.PackFormat
+import com.repodatagraph.domain.model.PackInclude
+import com.repodatagraph.domain.model.PackManifest
+import com.repodatagraph.domain.model.PackRequest
+import com.repodatagraph.domain.model.PackSelection
+import com.repodatagraph.domain.model.PropertyMode
+import com.repodatagraph.domain.model.RenderedPack
+import com.repodatagraph.domain.policy.Subject
+import com.repodatagraph.domain.policy.SubjectKind
 import com.repodatagraph.domain.port.`in`.ContextPackUseCase
+import com.repodatagraph.domain.port.out.CurrentSubject
+import com.repodatagraph.observability.ContextPackMetrics
 import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -27,165 +38,258 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
+import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.time.Duration
 import java.time.Instant
+import java.util.Base64
 
 /**
- * The HTTP contract of `POST /api/v1/context-pack` (#96): the request body, the bounds a bad one is
- * refused with (`400 {error, field}`), and the shape of the pack - stable node and edge ids, each
- * fact with its one-line provenance summary, each edge with the evidence it rests on - that #79's
- * renderers will cite. The use case is mocked; what a template reaches is the service's business.
+ * The HTTP contract of `POST /api/v1/context-pack` (#96, #79): a body naming a template and its start,
+ * or anchors, a budget in nodes, tokens or bytes and a format, each field refused by name when it is
+ * missing or out of bounds (`400 {error, field}`); an unknown anchor a 404 naming it; and the pack
+ * answered in the format asked for, with its manifest in `X-Sdlc-Context-Manifest`. What a pack holds
+ * is the use case's business, and is mocked here; how each format writes it is the renderers'.
  */
 @WebMvcTest(ContextPackController::class)
+@Import(PolicyRefusalAdvice::class)
 class ContextPackControllerTest {
     @Autowired
     private lateinit var mockMvc: MockMvc
 
+    @Autowired
+    private lateinit var objectMapper: ObjectMapper
+
     @MockitoBean
     private lateinit var useCase: ContextPackUseCase
 
-    private val at = Instant.parse("2026-09-01T10:00:00Z")
-    private val observed = Instant.parse("2026-08-31T12:00:00Z")
-    private val stated = Provenance(sourceSystem = "github", ingestedAt = at, observedAt = observed, validFrom = at, confidence = 0.9)
+    @MockitoBean
+    private lateinit var subjects: CurrentSubject
 
-    private fun summary(stale: Boolean = false) = ProvenanceSummary("github", observed, 0.9, inferred = false, stale = stale)
+    @MockitoBean
+    private lateinit var limiter: AgentRateLimiter
 
-    private val settlement =
-        GraphNode(NodeKey.parse("Repository:github.com/acme/settlement-api"), mapOf("name" to "settlement-api"), stated)
-    private val web = GraphNode(NodeKey.parse("Repository:github.com/acme/web"), mapOf("name" to "web", "defaultBranch" to "main"), stated)
-    private val dependsOn =
-        GraphEdge(
-            type = "DEPENDS_ON",
-            from = web.key,
-            to = settlement.key,
-            props = mapOf("kind" to "library", "manifest" to "package.json"),
-            provenance = stated,
+    @MockitoBean
+    private lateinit var metrics: ContextPackMetrics
+
+    private val payments = "Repository:github.com/acme/payments"
+
+    private val manifest =
+        PackManifest(
+            candidates = 4,
+            includedNodes = 2,
+            includedEdges = 1,
+            includedStubs = 0,
+            excluded = PackExclusions(1, 0, emptyList(), 0, truncatedCandidates = false),
+            requested = PackBudget(maxTokens = 200),
+            used = BudgetUsed(nodes = 2, tokens = 42, bytes = 160),
+            estimator = "heuristic",
+            asOf = null,
+            policyRevision = "sdlc-authz-1.1.0",
+            citations = linkedMapOf("n1" to PackCitation(payments)),
+            freshness = mapOf("github" to 90L),
+            generatedAt = Instant.parse("2026-12-07T10:00:00Z"),
+            packHash = "a".repeat(64),
         )
 
-    private val pack =
-        ContextPack(
-            template = "change-impact",
-            start =
-                PackNode(
-                    node = settlement,
-                    label = "settlement-api",
-                    distance = 0,
-                    confidence = 1.0,
-                    inferred = false,
-                    score = 1.0,
-                    tier = EnvironmentTier.OTHER,
-                    via = emptyList(),
-                    provenance = summary(),
-                ),
-            budget = 10,
-            asOf = null,
-            reached = 35,
-            truncated = true,
-            cut = 34,
-            nodes =
-                listOf(
-                    PackNode(
-                        node = web,
-                        label = "web",
-                        distance = 1,
-                        confidence = 0.9,
-                        inferred = false,
-                        score = 0.25,
-                        tier = EnvironmentTier.OTHER,
-                        via = listOf(PathStep("DEPENDED_ON_BY", settlement.id, web.id, 0.9, false)),
-                        provenance = summary(stale = true),
-                    ),
-                ),
-            edges = listOf(PackEdge(dependsOn, inverse = "DEPENDED_ON_BY", provenance = summary())),
+    private fun rendered(format: PackFormat) =
+        RenderedPack(
+            body =
+                when (format) {
+                    PackFormat.MARKDOWN -> "# Context pack (1 anchor, depth 2, asOf current, 42/200 tokens)\n## [n1] Repository x\n"
+                    PackFormat.JSONLD -> """{"@context":{},"@graph":[]}"""
+                    PackFormat.JSON -> """{"nodes":[],"edges":[]}"""
+                },
+            format = format,
+            manifest = manifest,
         )
 
     private fun contextPack(body: String): ResultActions =
         mockMvc.perform(post("/api/v1/context-pack").contentType(MediaType.APPLICATION_JSON).content(body))
 
-    @Test
-    fun `answers the pack with stable ids, provenance summaries and the evidence on each edge`() {
-        whenever(useCase.contextPack(any())).thenReturn(pack)
+    private fun requests(count: Int = 1): List<PackRequest> {
+        val captor = argumentCaptor<PackRequest>()
+        verify(useCase, times(count)).render(captor.capture())
+        return captor.allValues
+    }
 
-        contextPack("""{"startId":"Repository:github.com/acme/settlement-api","template":"change-impact","budget":10}""")
-            .andExpect(status().isOk)
-            .andExpect(jsonPath("$.template").value("change-impact"))
-            .andExpect(jsonPath("$.budget").value(10))
-            .andExpect(jsonPath("$.asOf").doesNotExist())
-            .andExpect(jsonPath("$.scoring.version").value("1"))
-            .andExpect(jsonPath("$.reached").value(35))
-            .andExpect(jsonPath("$.truncated").value(true))
-            .andExpect(jsonPath("$.cut").value(34))
-            .andExpect(jsonPath("$.start.id").value(settlement.id))
-            .andExpect(jsonPath("$.start.distance").value(0))
-            .andExpect(jsonPath("$.nodes[0].id").value(web.id))
-            .andExpect(jsonPath("$.nodes[0].type").value("Repository"))
-            .andExpect(jsonPath("$.nodes[0].key").value("github.com/acme/web"))
-            .andExpect(jsonPath("$.nodes[0].label").value("web"))
-            .andExpect(jsonPath("$.nodes[0].distance").value(1))
-            .andExpect(jsonPath("$.nodes[0].confidence").value(0.9))
-            .andExpect(jsonPath("$.nodes[0].inferred").value(false))
-            .andExpect(jsonPath("$.nodes[0].score").value(0.25))
-            .andExpect(jsonPath("$.nodes[0].tier").value("other"))
-            .andExpect(jsonPath("$.nodes[0].props.defaultBranch").value("main"))
-            .andExpect(jsonPath("$.nodes[0].via[0].edge").value("DEPENDED_ON_BY"))
-            .andExpect(jsonPath("$.nodes[0].via[0].to").value(web.id))
-            .andExpect(jsonPath("$.nodes[0].provenance.source").value("github"))
-            .andExpect(jsonPath("$.nodes[0].provenance.observedAt").value(observed.toString()))
-            .andExpect(jsonPath("$.nodes[0].provenance.confidence").value(0.9))
-            .andExpect(jsonPath("$.nodes[0].provenance.inferred").value(false))
-            .andExpect(jsonPath("$.nodes[0].provenance.stale").value(true))
-            // A summary, not the envelope: what an agent reads in one line.
-            .andExpect(jsonPath("$.nodes[0].provenance.validFrom").doesNotExist())
-            .andExpect(jsonPath("$.edges[0].id").value("DEPENDS_ON:${web.id}>${settlement.id}"))
-            .andExpect(jsonPath("$.edges[0].type").value("DEPENDS_ON"))
-            .andExpect(jsonPath("$.edges[0].inverse").value("DEPENDED_ON_BY"))
-            .andExpect(jsonPath("$.edges[0].from").value(web.id))
-            .andExpect(jsonPath("$.edges[0].to").value(settlement.id))
-            .andExpect(jsonPath("$.edges[0].manifest").value("package.json"))
-            .andExpect(jsonPath("$.edges[0].rule").doesNotExist())
-            .andExpect(jsonPath("$.edges[0].commitSha").doesNotExist())
-            .andExpect(jsonPath("$.edges[0].props.kind").value("library"))
-            .andExpect(jsonPath("$.edges[0].provenance.source").value("github"))
-            .andExpect(jsonPath("$.edges[0].provenance.stale").value(false))
+    private fun agent() {
+        whenever(subjects.current()).thenReturn(Subject("copilot", SubjectKind.AGENT))
     }
 
     @Test
-    fun `the body becomes the query, asOf read as an instant`() {
-        whenever(useCase.contextPack(any())).thenReturn(pack)
+    fun `a template body as #96 takes it becomes a template pack with a budget of nodes, answered as JSON`() {
+        whenever(useCase.render(any())).thenReturn(rendered(PackFormat.JSON))
 
-        contextPack("""{"startId":"Repository:github.com/acme/settlement-api","template":"change-impact","budget":20}""")
+        contextPack("""{"startId":"$payments","template":"change-impact","budget":20}""")
             .andExpect(status().isOk)
-        contextPack(
-            """{"startId":"CloudResource:aws:arn:aws:s3:::l","template":"data-consumers","budget":500,"asOf":"2026-09-10T00:00:00Z"}""",
-        ).andExpect(status().isOk)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andExpect(content().string("""{"nodes":[],"edges":[]}"""))
 
-        val queries = argumentCaptor<ContextPackQuery>()
-        verify(useCase, times(2)).contextPack(queries.capture())
-        assertEquals(ContextPackQuery(settlement.key, "change-impact", 20), queries.firstValue)
         assertEquals(
-            ContextPackQuery(
-                NodeKey("CloudResource", "aws:arn:aws:s3:::l"),
-                "data-consumers",
-                500,
-                Instant.parse("2026-09-10T00:00:00Z"),
+            PackRequest(
+                selection = PackSelection.Template(NodeKey.parse(payments), "change-impact"),
+                budget = PackBudget(maxNodes = 20, nodesOnly = true),
+                minConfidence = 0.0,
+                format = PackFormat.JSON,
             ),
-            queries.secondValue,
+            requests().single(),
         )
     }
 
     @Test
-    fun `an answer as of an instant says which instant`() {
-        whenever(useCase.contextPack(any())).thenReturn(pack.copy(asOf = Instant.parse("2026-09-10T00:00:00Z")))
+    fun `an anchors body is read with its defaults - depth 2, both ways, confidence 0_5, summary properties`() {
+        whenever(useCase.render(any())).thenReturn(rendered(PackFormat.MARKDOWN))
 
-        contextPack("""{"startId":"${settlement.id}","template":"change-impact","budget":10,"asOf":"2026-09-10T00:00:00Z"}""")
+        contextPack("""{"anchors":["$payments","github.com/acme/web"],"budget":{"maxTokens":2000},"format":"markdown"}""")
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.asOf").value("2026-09-10T00:00:00Z"))
+
+        assertEquals(
+            PackRequest(
+                selection = PackSelection.Anchors(listOf(payments, "github.com/acme/web")),
+                budget = PackBudget(maxTokens = 2000),
+                minConfidence = 0.5,
+                include = PackInclude(),
+                format = PackFormat.MARKDOWN,
+            ),
+            requests().single(),
+        )
+    }
+
+    @Test
+    fun `every field of an anchors body reaches the use case`() {
+        whenever(useCase.render(any())).thenReturn(rendered(PackFormat.JSONLD))
+
+        contextPack(
+            """
+            {"anchors":["$payments"],"depth":3,"direction":"out","edgeTypes":["OWNED_BY"],"nodeTypes":["Team"],
+             "minConfidence":0.7,"budget":{"maxTokens":500,"maxBytes":4096,"maxNodes":12},"format":"jsonld",
+             "include":{"provenance":false,"properties":"all","retired":true,"stubs":true},
+             "asOf":"2026-09-11T00:00:00Z","includeImpact":true}
+            """.trimIndent(),
+        ).andExpect(status().isOk)
+
+        assertEquals(
+            PackRequest(
+                selection =
+                    PackSelection.Anchors(
+                        listOf(payments),
+                        3,
+                        Direction.OUTGOING,
+                        setOf("OWNED_BY"),
+                        setOf("Team"),
+                        includeImpact = true,
+                    ),
+                budget = PackBudget(maxNodes = 12, maxTokens = 500, maxBytes = 4096),
+                minConfidence = 0.7,
+                include = PackInclude(provenance = false, properties = PropertyMode.ALL, retired = true, stubs = true),
+                format = PackFormat.JSONLD,
+                asOf = Instant.parse("2026-09-11T00:00:00Z"),
+            ),
+            requests().single(),
+        )
+    }
+
+    @Test
+    fun `Markdown is answered as text-markdown, with the manifest and its moment and hash in a base64 header`() {
+        whenever(useCase.render(any())).thenReturn(rendered(PackFormat.MARKDOWN))
+
+        val response =
+            contextPack("""{"anchors":["$payments"],"budget":{"maxTokens":200},"format":"markdown"}""")
+                .andExpect(status().isOk)
+                .andExpect(content().contentTypeCompatibleWith(MediaType("text", "markdown")))
+                .andExpect(header().string("Content-Type", containsString("charset=UTF-8")))
+                .andExpect(content().string(rendered(PackFormat.MARKDOWN).body))
+                .andReturn()
+                .response
+
+        val decoded = objectMapper.readTree(Base64.getDecoder().decode(response.getHeader("X-Sdlc-Context-Manifest")))
+        assertEquals(2, decoded.path("included").path("nodes").asInt())
+        assertEquals(1, decoded.path("excluded").path("belowConfidence").asInt())
+        assertEquals(
+            200,
+            decoded
+                .path("budget")
+                .path("requested")
+                .path("maxTokens")
+                .asInt(),
+        )
+        assertEquals(
+            42,
+            decoded
+                .path("budget")
+                .path("used")
+                .path("tokens")
+                .asInt(),
+        )
+        assertEquals("heuristic", decoded.path("budget").path("estimator").asText())
+        assertEquals("sdlc-authz-1.1.0", decoded.path("policyRevision").asText())
+        assertEquals(
+            payments,
+            decoded
+                .path("citations")
+                .path("n1")
+                .path("id")
+                .asText(),
+        )
+        assertEquals(90, decoded.path("freshness").path("github").asInt())
+        assertEquals("2026-12-07T10:00:00Z", decoded.path("generatedAt").asText())
+        assertEquals("a".repeat(64), decoded.path("packHash").asText())
+    }
+
+    private fun headerOf(body: String): com.fasterxml.jackson.databind.JsonNode {
+        val response = contextPack(body).andExpect(status().isOk).andReturn().response
+        return objectMapper.readTree(Base64.getDecoder().decode(response.getHeader("X-Sdlc-Context-Manifest")))
+    }
+
+    @Test
+    fun `a JSON or JSON-LD pack's header leaves the citations to the body`() {
+        whenever(useCase.render(any())).thenReturn(rendered(PackFormat.JSON))
+
+        val decoded = headerOf("""{"anchors":["$payments"],"budget":{"maxTokens":200}}""")
+
+        assertTrue(decoded.path("citations").isMissingNode)
+        assertEquals("a".repeat(64), decoded.path("packHash").asText())
+    }
+
+    @Test
+    fun `a Markdown pack's citations too large for a header are left out, and it says so`() {
+        val many = (1..2000).associate { "n$it" to PackCitation("Repository:github.com/acme/repository-number-$it") }
+        whenever(
+            useCase.render(any()),
+        ).thenReturn(rendered(PackFormat.MARKDOWN).let { it.copy(manifest = it.manifest.copy(citations = many)) })
+
+        val decoded = headerOf("""{"anchors":["$payments"],"budget":{"maxTokens":200},"format":"markdown"}""")
+
+        assertTrue(decoded.path("citations").isMissingNode)
+        assertTrue(decoded.path("citationsOmitted").asBoolean())
+    }
+
+    @Test
+    fun `JSON-LD is answered as application-ld+json`() {
+        whenever(useCase.render(any())).thenReturn(rendered(PackFormat.JSONLD))
+
+        contextPack("""{"anchors":["$payments"],"budget":{"maxTokens":200},"format":"jsonld"}""")
+            .andExpect(status().isOk)
+            .andExpect(content().contentTypeCompatibleWith(MediaType("application", "ld+json")))
+            .andExpect(header().exists("X-Sdlc-Context-Manifest"))
+    }
+
+    @Test
+    fun `a pack is counted`() {
+        whenever(useCase.render(any())).thenReturn(rendered(PackFormat.MARKDOWN))
+
+        contextPack("""{"anchors":["$payments"],"budget":{"maxTokens":200},"format":"markdown"}""").andExpect(status().isOk)
+
+        verify(metrics).record(rendered(PackFormat.MARKDOWN))
     }
 
     @ParameterizedTest(name = "{1} is refused naming {0}")
@@ -200,9 +304,25 @@ class ContextPackControllerTest {
             "budget | {\"startId\":\"Repository:github.com/acme/settlement-api\",\"template\":\"change-impact\",\"budget\":0}",
             "budget | {\"startId\":\"Repository:github.com/acme/settlement-api\",\"template\":\"change-impact\",\"budget\":501}",
             "asOf | {\"startId\":\"Team:platform\",\"template\":\"change-impact\",\"budget\":5,\"asOf\":\"2026-09-10\"}",
+            "anchors | {\"anchors\":[],\"budget\":{\"maxTokens\":100}}",
+            "anchors | {\"anchors\":[\"a\",\"b\",\"c\",\"d\",\"e\",\"f\",\"g\",\"h\",\"i\",\"j\",\"k\"],\"budget\":{\"maxTokens\":100}}",
+            "anchors | {\"anchors\":[\"Team:x\"],\"startId\":\"Team:x\",\"template\":\"change-impact\",\"budget\":{\"maxTokens\":100}}",
+            "depth | {\"anchors\":[\"Team:x\"],\"depth\":4,\"budget\":{\"maxTokens\":100}}",
+            "direction | {\"anchors\":[\"Team:x\"],\"direction\":\"sideways\",\"budget\":{\"maxTokens\":100}}",
+            "minConfidence | {\"anchors\":[\"Team:x\"],\"minConfidence\":1.5,\"budget\":{\"maxTokens\":100}}",
+            "budget | {\"anchors\":[\"Team:x\"]}",
+            "budget | {\"anchors\":[\"Team:x\"],\"budget\":{}}",
+            "budget.maxTokens | {\"anchors\":[\"Team:x\"],\"budget\":{\"maxTokens\":0}}",
+            "budget.maxBytes | {\"anchors\":[\"Team:x\"],\"budget\":{\"maxBytes\":-1}}",
+            "budget.maxNodes | {\"anchors\":[\"Team:x\"],\"budget\":{\"maxNodes\":501}}",
+            "budget.maxTokens | {\"anchors\":[\"Team:x\"],\"budget\":{\"maxTokens\":1.5}}",
+            "budget.words | {\"anchors\":[\"Team:x\"],\"budget\":{\"words\":10}}",
+            "format | {\"anchors\":[\"Team:x\"],\"budget\":{\"maxTokens\":100},\"format\":\"yaml\"}",
+            "include.properties | {\"anchors\":[\"Team:x\"],\"budget\":{\"maxTokens\":100},\"include\":{\"properties\":\"some\"}}",
+            "include.stubs | {\"anchors\":[\"Team:x\"],\"budget\":{\"maxTokens\":100},\"include\":{\"stubs\":\"yes\"}}",
         ],
     )
-    fun `a missing or malformed field is 400 naming it, and nothing is walked`(
+    fun `a missing or malformed field is 400 naming it, and nothing is read`(
         field: String,
         body: String,
     ) {
@@ -210,54 +330,71 @@ class ContextPackControllerTest {
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.field").value(field))
 
-        verify(useCase, never()).contextPack(any())
+        verify(useCase, never()).render(any())
     }
 
     @Test
     fun `a budget out of bounds names the bound`() {
-        contextPack("""{"startId":"${settlement.id}","template":"change-impact","budget":501}""")
+        contextPack("""{"startId":"$payments","template":"change-impact","budget":501}""")
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.error").value(containsString("1 and 500")))
     }
 
     @Test
-    fun `an unknown template is 400 naming the field, as the use case refuses it`() {
-        whenever(useCase.contextPack(any()))
-            .thenThrow(InvalidQueryParameterException("template", "unknown template 'everything'; known: change-impact"))
+    fun `a budget above the hard cap is 400 naming the field, as the use case refuses it`() {
+        whenever(useCase.render(any())).thenThrow(InvalidQueryParameterException("budget.maxTokens", "maxTokens must be at most 8000"))
 
-        contextPack("""{"startId":"${settlement.id}","template":"everything","budget":10}""")
+        contextPack("""{"anchors":["$payments"],"budget":{"maxTokens":50000}}""")
             .andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.field").value("template"))
-            .andExpect(jsonPath("$.error").value(containsString("change-impact")))
+            .andExpect(jsonPath("$.field").value("budget.maxTokens"))
+            .andExpect(jsonPath("$.error").value(containsString("8000")))
     }
 
     @Test
-    fun `a start node the graph does not hold is 404`() {
-        whenever(useCase.contextPack(any())).thenThrow(NodeNotFoundException(listOf(settlement.key)))
+    fun `an unknown anchor is 404 naming every one that is missing`() {
+        whenever(useCase.render(any())).thenThrow(
+            NodeNotFoundException(listOf(NodeKey.parse("Repository:github.com/acme/a"), NodeKey.parse("Repository:github.com/acme/b"))),
+        )
 
-        contextPack("""{"startId":"${settlement.id}","template":"change-impact","budget":10}""")
+        contextPack("""{"anchors":["Repository:github.com/acme/a","Repository:github.com/acme/b"],"budget":{"maxTokens":100}}""")
             .andExpect(status().isNotFound)
-            .andExpect(jsonPath("$.missing[0]").value(settlement.id))
+            .andExpect(jsonPath("$.missing[0]").value("Repository:github.com/acme/a"))
+            .andExpect(jsonPath("$.missing[1]").value("Repository:github.com/acme/b"))
     }
 
     @Test
-    fun `the same pack is the same bytes, whatever order the properties came in`() {
-        val reordered =
-            pack.copy(
-                nodes = pack.nodes.map { it.copy(node = web.copy(props = linkedMapOf("defaultBranch" to "main", "name" to "web"))) },
-                edges =
-                    pack.edges.map {
-                        it.copy(
-                            edge = dependsOn.copy(props = linkedMapOf("manifest" to "package.json", "kind" to "library")),
-                        )
-                    },
-            )
-        whenever(useCase.contextPack(any())).thenReturn(pack, reordered)
+    fun `an anchor the caller may not see is refused as the policy refuses a read of it`() {
+        whenever(
+            useCase.render(any()),
+        ).thenThrow(PolicyDeniedException("sensitivity", "ServicePrincipal is above what the subject is cleared for"))
 
-        val body = """{"startId":"${settlement.id}","template":"change-impact","budget":10}"""
-        val first = contextPack(body).andReturn().response.contentAsString
-        val second = contextPack(body).andReturn().response.contentAsString
+        contextPack("""{"anchors":["ServicePrincipal:copilot"],"budget":{"maxTokens":100}}""")
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.error").value("policy denied"))
+            .andExpect(jsonPath("$.policy").value("sensitivity"))
+    }
 
-        assertEquals(first, second)
+    @Test
+    fun `an agent past its rate is refused 429 with when to retry, and nothing is read`() {
+        agent()
+        whenever(limiter.acquire("context-pack:agent:copilot")).thenReturn(Duration.ofSeconds(7))
+
+        contextPack("""{"anchors":["$payments"],"budget":{"maxTokens":200}}""")
+            .andExpect(status().isTooManyRequests)
+            .andExpect(header().string("Retry-After", "7"))
+            .andExpect(jsonPath("$.error").value("rate_limited"))
+            .andExpect(jsonPath("$.retryAfterSeconds").value(7))
+
+        verify(useCase, never()).render(any())
+    }
+
+    @Test
+    fun `a person is not rate limited here, as on the rest of the REST API`() {
+        whenever(subjects.current()).thenReturn(Subject("alice", SubjectKind.USER))
+        whenever(useCase.render(any())).thenReturn(rendered(PackFormat.JSON))
+
+        contextPack("""{"anchors":["$payments"],"budget":{"maxTokens":200}}""").andExpect(status().isOk)
+
+        verify(limiter, never()).acquire(any())
     }
 }

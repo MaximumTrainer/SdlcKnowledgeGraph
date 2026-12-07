@@ -1,5 +1,6 @@
 package com.repodatagraph.adapter.`in`.rest
 
+import com.repodatagraph.domain.exception.AnchorsNotFoundException
 import com.repodatagraph.domain.exception.InvalidEdgeException
 import com.repodatagraph.domain.exception.InvalidQueryParameterException
 import com.repodatagraph.domain.exception.NodeNotFoundException
@@ -26,6 +27,10 @@ class RestExceptionHandler {
         ResponseEntity.status(HttpStatus.NOT_FOUND).body(
             mapOf("error" to "node not found", "missing" to exception.missing.map { it.id }),
         )
+
+    @ExceptionHandler(AnchorsNotFoundException::class)
+    fun onAnchorsNotFound(exception: AnchorsNotFoundException): ResponseEntity<Map<String, Any>> =
+        ResponseEntity.status(HttpStatus.NOT_FOUND).body(mapOf("error" to "node not found", "missing" to exception.missing))
 
     @ExceptionHandler(UnknownNodeTypeException::class)
     fun onUnknownNodeType(exception: UnknownNodeTypeException): ResponseEntity<Map<String, Any>> =

@@ -408,10 +408,20 @@
     {
       "name": "context_pack",
       "title": "Build a context pack",
-      "description": "A ranked, budgeted subgraph around a node, shaped by a template, with a citation for every node and edge: the context to reason about a change, an incident or an owner from.",
+      "description": "The nodes around one or more anchors (or a template's walk from startId), ranked by relevance, cut to a budget of tokens, bytes or nodes and written as compact Markdown for a prompt (or jsonld, or json), every node cited [n1], [n2]... and every edge [e1], [e2]... Answers the pack, then its manifest as JSON: what was left out and why, and what each citation id stands for. Quote the ids when you rely on a fact.",
       "inputSchema": {
         "type": "object",
         "properties": {
+          "anchors": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "A node id, or any identifier resolve_node reads"
+            },
+            "minItems": 1,
+            "maxItems": 10,
+            "description": "The nodes to pack around, 1 to 10; or give startId and template instead"
+          },
           "startId": {
             "type": "string",
             "description": "A node's id, Type:key, as every answer writes it (e.g. Repository:github.com/acme/payments)"
@@ -423,13 +433,153 @@
               "incident-triage",
               "data-consumers"
             ],
-            "description": "The template that shapes the pack"
+            "description": "The template whose walk from startId shapes the pack, instead of anchors"
           },
-          "budget": {
+          "depth": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 500,
-            "description": "The most nodes the pack may hold"
+            "maximum": 3,
+            "description": "Hops from each anchor (default 2)"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "out",
+              "in",
+              "both"
+            ],
+            "description": "Which way to walk from each anchor (default both)"
+          },
+          "edgeTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "OWNED_BY",
+                "OWNS_RESOURCE",
+                "CANDIDATE_LINK",
+                "DEPENDS_ON",
+                "CONTAINS_IAC",
+                "HAS_PIPELINE",
+                "RELATES_TO_CI",
+                "AFFECTS",
+                "CAUSED_BY",
+                "BUILT_FROM",
+                "DEPLOYED_TO",
+                "TO_ENVIRONMENT",
+                "PROVIDES",
+                "INTRODUCED_IN",
+                "MERGES",
+                "CONTAINS",
+                "IMPLEMENTS",
+                "TRACKED_IN",
+                "PRODUCED"
+              ]
+            },
+            "description": "Only walk these edge types"
+          },
+          "nodeTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "Repository",
+                "Team",
+                "Service",
+                "Pipeline",
+                "Artifact",
+                "Deployment",
+                "Environment",
+                "CloudResource",
+                "ConfigurationItem",
+                "ChangeRequest",
+                "Incident",
+                "Library",
+                "IacFile",
+                "Change",
+                "PullRequest",
+                "ExternalWorkItem",
+                "Ontology",
+                "SyncRun",
+                "ConnectorState",
+                "NodeVersion",
+                "OntologyMigration",
+                "ServicePrincipal"
+              ]
+            },
+            "description": "Only reach these node types"
+          },
+          "minConfidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Leave out a node whose best path is less sure (default 0.5 for anchors)"
+          },
+          "budget": {
+            "type": "object",
+            "properties": {
+              "maxTokens": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8000,
+                "description": "Estimated tokens of the pack as written"
+              },
+              "maxBytes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65536,
+                "description": "UTF-8 bytes of the pack as written"
+              },
+              "maxNodes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 500,
+                "description": "Nodes beside the anchors"
+              }
+            },
+            "additionalProperties": false,
+            "description": "How much the pack may hold, at least one of these (default maxTokens 2000)"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "markdown",
+              "jsonld",
+              "json"
+            ],
+            "description": "How the pack is written (default markdown)"
+          },
+          "include": {
+            "type": "object",
+            "properties": {
+              "provenance": {
+                "type": "boolean",
+                "description": "Each fact's source and confidence in one line (default true)"
+              },
+              "properties": {
+                "type": "string",
+                "enum": [
+                  "identity",
+                  "summary",
+                  "all"
+                ],
+                "description": "Which properties (default summary)"
+              },
+              "retired": {
+                "type": "boolean",
+                "description": "Facts that have ended, marked so (default false)"
+              },
+              "stubs": {
+                "type": "boolean",
+                "description": "An edge to each node the budget left out, naming it (default false)"
+              }
+            },
+            "additionalProperties": false,
+            "description": "What each node carries"
+          },
+          "includeImpact": {
+            "type": "boolean",
+            "description": "Also take in what a change to each anchor reaches (not with asOf)"
           },
           "asOf": {
             "type": "string",
@@ -437,10 +587,6 @@
             "description": "An instant in the past to build the pack as of (ISO-8601)"
           }
         },
-        "required": [
-          "startId",
-          "template"
-        ],
         "additionalProperties": false
       },
       "annotations": {

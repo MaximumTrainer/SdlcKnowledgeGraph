@@ -477,6 +477,26 @@
         "required" : [ "capabilities", "enabled", "freshness", "health", "name", "sourceSystem", "syncing", "version" ],
         "type" : "object"
       },
+      "ContextPackBudget" : {
+        "properties" : {
+          "maxBytes" : {
+            "description" : "UTF-8 bytes of the rendered body, at most contextpack.max-bytes",
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "maxNodes" : {
+            "description" : "Nodes beside the anchors, 1 to 500",
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "maxTokens" : {
+            "description" : "Estimated tokens of the rendered body, at most contextpack.max-tokens",
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "ContextPackEdgeResponse" : {
         "properties" : {
           "commitSha" : {
@@ -512,6 +532,31 @@
           }
         },
         "required" : [ "from", "id", "inverse", "props", "provenance", "to", "type" ],
+        "type" : "object"
+      },
+      "ContextPackInclude" : {
+        "properties" : {
+          "properties" : {
+            "default" : "summary",
+            "description" : "identity, summary or all",
+            "type" : [ "string", "null" ]
+          },
+          "provenance" : {
+            "default" : true,
+            "description" : "Each fact's provenance in one line",
+            "type" : [ "boolean", "null" ]
+          },
+          "retired" : {
+            "default" : false,
+            "description" : "Facts that have ended, marked so; only without asOf",
+            "type" : [ "boolean", "null" ]
+          },
+          "stubs" : {
+            "default" : false,
+            "description" : "An edge to each node the budget left out, naming it",
+            "type" : [ "boolean", "null" ]
+          }
+        },
         "type" : "object"
       },
       "ContextPackNodeResponse" : {
@@ -565,25 +610,86 @@
       },
       "ContextPackRequest" : {
         "properties" : {
+          "anchors" : {
+            "description" : "#79: 1 to 10 nodes to pack around, each a node id or any identifier GET /api/v1/resolve reads; not with startId",
+            "example" : [ "Repository:github.com/acme/payments" ],
+            "items" : {
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
+          },
           "asOf" : {
             "description" : "Read the graph as it was at this instant (ISO-8601), rather than now",
             "example" : "2026-09-10T00:00:00Z",
             "type" : [ "string", "null" ]
           },
           "budget" : {
-            "description" : "The most nodes the pack may hold, the start left out: 1 to 500",
+            "description" : "The most nodes the pack may hold beside its start or anchors (1 to 500, #96), or an object {maxTokens, maxBytes, maxNodes} naming at least one (#79); tokens and bytes are of the rendered body",
+            "oneOf" : [ {
+              "format" : "int32",
+              "type" : "integer"
+            }, {
+              "$ref" : "#/components/schemas/ContextPackBudget"
+            } ],
+            "type" : [ "integer", "object", "null" ]
+          },
+          "depth" : {
+            "default" : 2,
+            "description" : "#79: hops from each anchor, 1 to 3",
             "format" : "int32",
-            "maximum" : 500,
+            "maximum" : 3,
             "minimum" : 1,
             "type" : [ "integer", "null" ]
           },
+          "direction" : {
+            "default" : "both",
+            "description" : "#79: which way to walk: both, out or in",
+            "type" : [ "string", "null" ]
+          },
+          "edgeTypes" : {
+            "description" : "#79: the edge types to walk; all when none are named",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
+          },
+          "format" : {
+            "default" : "json",
+            "description" : "#79: markdown, jsonld or json",
+            "type" : [ "string", "null" ]
+          },
+          "include" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ContextPackInclude"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "includeImpact" : {
+            "description" : "#79: also take in the nodes a change to each anchor reaches (#21); not with asOf",
+            "type" : [ "boolean", "null" ]
+          },
+          "minConfidence" : {
+            "description" : "Leave out a node whose best path is less sure than this: 0.5 for anchors, 0 for a template",
+            "format" : "double",
+            "maximum" : 1,
+            "minimum" : 0,
+            "type" : [ "number", "null" ]
+          },
+          "nodeTypes" : {
+            "description" : "#79: the node types to reach; all but the registry's own when none are named",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
+          },
           "startId" : {
-            "description" : "The node to start from, as Type:key",
+            "description" : "#96: the node to start from, as Type:key",
             "example" : "Repository:github.com/acme/payments",
             "type" : [ "string", "null" ]
           },
           "template" : {
-            "description" : "The traversal template to walk, one of those GET /api/v1/ontology lists under templates",
+            "description" : "#96: the traversal template to walk, one of those GET /api/v1/ontology lists under templates",
             "example" : "change-impact",
             "type" : [ "string", "null" ]
           }
@@ -3133,7 +3239,7 @@
     },
     "/api/v1/context-pack" : {
       "post" : {
-        "description" : "Walks the named template (templates.yaml; listed by GET /api/v1/ontology) from startId, adds owners where the template asks, and ranks what it reached by distance ascending, path confidence descending, impact score (scoring version 1) descending and id ascending. At most `budget` (1..500) nodes are returned; `truncated` and `cut` say how many were left out. Each node and edge carries a provenance summary, and each edge its manifest, rule or commitSha where it has one. `asOf` reads the graph as it was then.",
+        "description" : "Either walks the named template (templates.yaml; listed by GET /api/v1/ontology) from startId, as #96, ranked by distance, path confidence, impact score (scoring version 1) and id; or takes the union of each anchor's neighbourhood within depth hops, ranked by relevance (0.4/(1+distance) + 0.3*confidence + 0.1*recency + 0.2*typeWeight, anchors first). Nodes the caller may not see are left out before ranking and properties redacted. The ranked nodes are packed until the budget (nodes, estimated tokens or bytes of the rendered body) is spent, and written as markdown, jsonld or json (the default), each node cited n1, n2, ... and each edge e1, e2, ... The manifest says what was left out and why. The same request on the same graph is the same bytes. `asOf` reads the graph as it was then.",
         "operationId" : "contextPack",
         "requestBody" : {
           "content" : {
@@ -3148,16 +3254,35 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ContextPackResponse"
                 }
+              },
+              "application/ld+json" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              },
+              "text/markdown" : {
+                "schema" : {
+                  "type" : "string"
+                }
               }
             },
-            "description" : "OK"
+            "description" : "The pack in the format asked for",
+            "headers" : {
+              "X-Sdlc-Context-Manifest" : {
+                "description" : "The manifest as base64 JSON, with the sources' lag, generatedAt and the body's packHash",
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              }
+            }
           }
         },
-        "summary" : "Context pack: the bounded subgraph a task needs, walked by a registry template from one node",
+        "summary" : "Context pack: the bounded subgraph a task needs, cut to a budget and written for a prompt",
         "tags" : [ "Graph Queries" ]
       }
     },
@@ -4730,6 +4855,26 @@
           }
         },
         "summary" : "The whole ontology: node types, edge types and their inverses",
+        "tags" : [ "Ontology" ]
+      }
+    },
+    "/api/v1/ontology/context.jsonld" : {
+      "get" : {
+        "description" : "Every node type as a class and every edge type as a link under the vocabulary urn:sdlc: (prefix sdlc), each inverse as its @reverse, so a JSON-LD context pack can be expanded without anything else.",
+        "operationId" : "jsonLdContext",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/ld+json" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "The JSON-LD context"
+          }
+        },
+        "summary" : "The ontology as a JSON-LD context (#79)",
         "tags" : [ "Ontology" ]
       }
     },

@@ -81,6 +81,8 @@ class RouteAuthzTest {
         assertEquals(true, resource("GET", "/api/v1/lifecycle").filtered, "holds nothing labelled")
         assertEquals(true, resource("GET", "/api/v1/freshness").filtered, "holds nothing labelled")
         assertEquals(false, resource("POST", "/api/v1/impact").filtered)
+        // A context pack filters its own candidates before it ranks them (#79, FR9).
+        assertEquals(true, resource("POST", "/api/v1/context-pack").filtered)
         assertEquals(true, resource("POST", "/graphql", document = "{ node(id: \"Team:x\") { id } }").filtered)
         assertEquals(false, resource("POST", "/graphql", document = "{ repositories { id } }").filtered)
     }

@@ -54,14 +54,37 @@ class LoopbackGraphApi(
                 }.build()
         val response = client.send(request, HttpResponse.BodyHandlers.ofString())
         val text = response.body().orEmpty()
+        val contentType =
+            response
+                .headers()
+                .firstValue("Content-Type")
+                .orElse("application/json")
+                .lowercase()
         val json =
-            if (text.isBlank()) objectMapper.nullNode() else runCatching { objectMapper.readTree(text) }.getOrElse { TextNode(text) }
-        return ApiAnswer(response.statusCode(), json)
+            when {
+                text.isBlank() -> objectMapper.nullNode()
+                !JSON.containsMatchIn(contentType) -> TextNode(text)
+                else -> runCatching { objectMapper.readTree(text) }.getOrElse { TextNode(text) }
+            }
+        val headers =
+            response
+                .headers()
+                .map()
+                .filterValues { it.isNotEmpty() }
+                .entries
+                .associate { (name, values) -> canonical(name) to values.first() }
+        return ApiAnswer(response.statusCode(), json, headers)
     }
 
     private fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8).replace("+", "%20")
 
+    /** A header's name as the API spells it, `X-Sdlc-Context-Manifest`, whatever case HTTP/1.1 brought it in. */
+    private fun canonical(name: String): String = name.split('-').joinToString("-") { part -> part.replaceFirstChar { it.uppercase() } }
+
     private companion object {
         const val DEFAULT_TIMEOUT_SECONDS = 30L
+
+        /** A JSON body: `application/json`, or a `+json` type such as a JSON-LD pack's `application/ld+json`. */
+        val JSON = Regex("""(^|/|\+)json\b""")
     }
 }

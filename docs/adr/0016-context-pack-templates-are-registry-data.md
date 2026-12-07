@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted. Implemented by [#96](../../../issues/96).
+Accepted. Implemented by [#96](../../../issues/96). Extended by
+[ADR-0022](0022-context-packs-are-rendered-to-a-budget-by-rules.md): the same endpoint also packs
+around anchors, to a budget of tokens or bytes, and writes Markdown or JSON-LD (#79).
 
 ## Context
 

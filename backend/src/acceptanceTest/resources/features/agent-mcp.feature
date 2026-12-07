@@ -57,7 +57,7 @@ Feature: Agents use the graph through MCP
   Scenario: A context pack is a tool
     When an MCP client calls "context_pack" with:
       """
-      {"startId": "Repository:github.com/acme/payments", "template": "change-impact", "budget": 10}
+      {"startId": "Repository:github.com/acme/payments", "template": "change-impact", "budget": {"maxNodes": 10}, "format": "json"}
       """
     Then the tool succeeds
     And the tool result field "result.template" is "change-impact"

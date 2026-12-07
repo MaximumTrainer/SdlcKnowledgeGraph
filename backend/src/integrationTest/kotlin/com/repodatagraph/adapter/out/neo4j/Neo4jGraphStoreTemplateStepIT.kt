@@ -84,6 +84,7 @@ class Neo4jGraphStoreTemplateStepIT {
     private fun step(
         where: Map<String, Any?> = emptyMap(),
         asOf: Instant? = null,
+        includeRetired: Boolean = false,
     ) = NeighbourStep(
         edgeTypes = setOf("DEPENDS_ON"),
         nodeTypes = emptySet(),
@@ -91,6 +92,7 @@ class Neo4jGraphStoreTemplateStepIT {
         limit = 100,
         where = where,
         asOf = asOf,
+        includeRetired = includeRetired,
     )
 
     @Test
@@ -147,5 +149,25 @@ class Neo4jGraphStoreTemplateStepIT {
 
         val now = graphStore.neighbourhood(listOf(bucket), step(where = mapOf("kind" to "data")))
         assertThat(now.hops.map { it.other.key }).containsExactlyInAnyOrder(early, late)
+    }
+
+    @Test
+    fun `with retired facts asked for, a step now also finds the edges that have ended, and when they did (#79)`() {
+        val bucket = bucket()
+        val kept = repository("kept")
+        val gone = repository("gone")
+        val ended = Instant.parse("2026-09-15T00:00:00Z")
+        dependsOn(kept, bucket, "data")
+        dependsOn(gone, bucket, "data", provenance = valid(to = ended))
+
+        val found = graphStore.neighbourhood(listOf(bucket), step(includeRetired = true))
+
+        assertThat(found.hops.map { it.other.key }).containsExactlyInAnyOrder(kept, gone)
+        assertThat(
+            found.hops
+                .single { it.other.key == gone }
+                .edge.provenance.validTo,
+        ).isEqualTo(ended)
+        assertThat(graphStore.neighbourhood(listOf(bucket), step()).hops.map { it.other.key }).containsExactly(kept)
     }
 }

@@ -3,6 +3,11 @@ package com.repodatagraph.adapter.out.neo4j
 import com.repodatagraph.application.impact.ImpactAnalysisService
 import com.repodatagraph.domain.model.ImpactSpec
 import com.repodatagraph.domain.model.NodeKey
+import com.repodatagraph.domain.model.PackBudget
+import com.repodatagraph.domain.model.PackFormat
+import com.repodatagraph.domain.model.PackRequest
+import com.repodatagraph.domain.model.PackSelection
+import com.repodatagraph.domain.port.`in`.ContextPackUseCase
 import com.repodatagraph.support.Neo4jTestcontainersConfig
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -14,7 +19,8 @@ import org.springframework.data.neo4j.core.Neo4jClient
 import java.util.UUID
 
 /**
- * The blast radius on a graph of ten thousand nodes (#21, FR8).
+ * The blast radius on a graph of ten thousand nodes (#21, FR8), and a context pack around the same
+ * repository (#79, FR11).
  *
  * The issue asks for a p95 under 500 ms. A shared CI runner is several times slower than a developer
  * machine and a Testcontainers Neo4j has a cold page cache, so the bound asserted here is a generous
@@ -33,6 +39,9 @@ class ImpactPerformanceIT {
 
     @Autowired
     private lateinit var impact: ImpactAnalysisService
+
+    @Autowired
+    private lateinit var contextPacks: ContextPackUseCase
 
     private val run = "perf-" + UUID.randomUUID().toString().take(8)
 
@@ -66,6 +75,34 @@ class ImpactPerformanceIT {
         )
         assertThat(results.last()).isGreaterThan(MIN_AFFECTED)
         assertThat(p95).isLessThan(P95_CEILING_MILLIS)
+    }
+
+    @Test
+    fun `a context pack around the same repository on the same graph stays fast (#79, FR11)`() {
+        seed()
+        val request =
+            PackRequest(
+                PackSelection.Anchors(listOf("Repository:github.com/$run/r0"), depth = 2),
+                PackBudget(maxTokens = 4000),
+                format = PackFormat.MARKDOWN,
+            )
+
+        repeat(WARM_UP) { contextPacks.render(request) }
+
+        val packs = mutableListOf<Int>()
+        val timings =
+            (1..SAMPLES).map {
+                val started = System.nanoTime()
+                packs += contextPacks.render(request).manifest.candidates
+                (System.nanoTime() - started) / NANOS_PER_MILLI
+            }
+        val sorted = timings.sorted()
+        val p95 = sorted[(sorted.size * 95 / 100).coerceAtMost(sorted.lastIndex)]
+
+        val p50 = sorted[sorted.size / 2]
+        println("ImpactPerformanceIT: context pack, depth 2, 4 000 tokens, ${packs.last()} candidates: p50 ${p50}ms p95 ${p95}ms")
+        assertThat(packs.last()).isGreaterThan(MIN_PACK_CANDIDATES)
+        assertThat(p95).isLessThan(PACK_P95_CEILING_MILLIS)
     }
 
     /** Written in bulk rather than through GraphStore: the subject here is the read, not ten thousand writes. */
@@ -126,5 +163,9 @@ class ImpactPerformanceIT {
 
         /** Four times the issue's 500 ms target; see the class comment for why it is not the target itself. */
         const val P95_CEILING_MILLIS = 2000L
+
+        /** Four times #79's 800 ms target for a pack, for the same reason. */
+        const val PACK_P95_CEILING_MILLIS = 3200L
+        const val MIN_PACK_CANDIDATES = 10
     }
 }

@@ -14,11 +14,15 @@ import com.repodatagraph.domain.model.Direction
 import com.repodatagraph.domain.model.GraphEdge
 import com.repodatagraph.domain.model.GraphNode
 import com.repodatagraph.domain.model.NeighbourStep
+import com.repodatagraph.domain.model.PackBudget
 import com.repodatagraph.domain.model.PackEdge
 import com.repodatagraph.domain.model.PackNode
+import com.repodatagraph.domain.model.PackRequest
+import com.repodatagraph.domain.model.PackSelection
 import com.repodatagraph.domain.model.PathStep
 import com.repodatagraph.domain.model.Provenance
 import com.repodatagraph.domain.model.ProvenanceSummary
+import com.repodatagraph.domain.model.RenderedPack
 import com.repodatagraph.domain.ontology.OntologyRegistry
 import com.repodatagraph.domain.ontology.TemplateDef
 import com.repodatagraph.domain.port.`in`.ContextPackUseCase
@@ -41,6 +45,7 @@ class ContextPackService(
     private val impactQueries: ImpactQueryPort,
     private val mapper: SubgraphMapper,
     private val freshness: FactFreshness,
+    private val rendering: PackRendering? = null,
 ) : ContextPackUseCase {
     override fun contextPack(query: ContextPackQuery): ContextPack {
         val template = templateOf(query)
@@ -70,6 +75,75 @@ class ContextPackService(
                     .sortedBy { SubgraphMapper.edgeId(it) }
                     .map { PackEdge(it, registry.inverseOf(it.type).orEmpty(), summary(it.provenance)) },
         )
+    }
+
+    /**
+     * #79: the pack around a template's start or anchors, the caller's view of it only, ranked, packed
+     * to its budget and written in the format asked for, its manifest stamped with the moment and the
+     * body's hash.
+     */
+    override fun render(request: PackRequest): RenderedPack {
+        val rendering = checkNotNull(rendering) { "context pack rendering is not configured" }
+        PackAssembly.requireWithinCaps(request.budget, rendering.properties)
+        val visibility = PackVisibility(rendering.policy, rendering.subjects)
+        val gathered =
+            when (val selection = request.selection) {
+                is PackSelection.Template -> templateCandidates(selection, request.asOf, visibility)
+                is PackSelection.Anchors -> {
+                    val found = rendering.selector.select(selection, request.asOf, request.include.retired, visibility)
+                    val nearest =
+                        found.paths
+                            .groupBy { it.target.id }
+                            .toSortedMap()
+                            .values
+                            .map { paths -> paths.minWith(NEAREST) }
+                    Gathered(null, found.anchors, nearest, found.edges, found.truncated)
+                }
+            }
+        val now = rendering.clock.instant()
+        val describer =
+            PackDescriber(
+                node = ::packNode,
+                placements = { nodes ->
+                    val placed = impactQueries.placements(nodes.map { it.key }, traversals.placement())
+                    nodes.associate { it.id to placed[it.key].orEmpty() }
+                },
+                summary = ::summary,
+            )
+        val pack =
+            PackAssembly(
+                request = request,
+                registry = registry,
+                properties = rendering.properties,
+                renderer = rendering.renderer(request.format),
+                estimator = rendering.estimator,
+                describer = describer,
+                policyRevision = runCatching { rendering.policy.status().revision }.getOrNull(),
+                now = now,
+            ).assemble(gathered, visibility)
+        val lag = runCatching { rendering.sources.lag().associate { it.source to it.lag?.seconds } }.getOrDefault(emptyMap())
+        return pack.copy(manifest = pack.manifest.withMoment(lag, now, PackAssembly.hash(pack.body)))
+    }
+
+    /** #96's walk from a template's start, cut to what the caller may see: a node behind a hidden one is not reached. */
+    private fun templateCandidates(
+        selection: PackSelection.Template,
+        asOf: Instant?,
+        visibility: PackVisibility,
+    ): Gathered {
+        val query = ContextPackQuery(selection.startId, selection.template, PackBudget.MAX_NODES, asOf)
+        val template = templateOf(query)
+        val start = startOf(query)
+        visibility.requireVisible(listOf(start))
+        val walk = TemplateWalk(graphStore, registry, start, asOf).walk(template)
+        val edges = LinkedHashMap(walk.edges)
+        val paths = walk.paths.toMutableList()
+        if (template.owners) paths += ownerPaths(start, ImpactScorer.nearest(start.key, paths), asOf, edges)
+        val nearest = ImpactScorer.nearest(start.key, paths)
+        val seen = visibility.visible(nearest.map { it.target }).mapTo(hashSetOf()) { it.id }
+        val hidden = visibility.hidden
+        val kept = nearest.filter { path -> path.target.id in seen && path.steps.none { it.from in hidden || it.to in hidden } }
+        return Gathered(template.name, listOf(start), kept, edges.values, walk.truncated)
     }
 
     /** The template asked for, or a refusal naming the ones there are. */
@@ -171,5 +245,9 @@ class ContextPackService(
     private companion object {
         const val TEMPLATE = "template"
         const val START_ID = "startId"
+
+        /** Of the paths to a node from any anchor, the shortest, then the most confident. */
+        val NEAREST: Comparator<CandidatePath> =
+            compareBy<CandidatePath> { it.steps.size }.thenByDescending { PathConfidence.of(it.steps) }
     }
 }

@@ -80,6 +80,8 @@ class McpToolCallsTest {
                             "startId" to "Repository:x",
                             "template" to "change-impact",
                             "budget" to 10,
+                            // A pack is Markdown for a prompt unless another format is asked for (#79, FR10).
+                            "format" to "markdown",
                         ),
                 ),
                 ApiCall("POST", "/api/v1/policy/evaluate", body = mapOf("action" to "rollback", "facts" to listOf("Deployment:x"))),

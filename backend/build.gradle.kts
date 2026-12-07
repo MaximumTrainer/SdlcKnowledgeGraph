@@ -27,6 +27,9 @@ val cucumberVersion = "7.20.1"
 // the client the acceptance suite drives it with. Pinned, like every dependency; one version for both.
 val mcpVersion = "1.1.5"
 
+// JTokkit (#79): cl100k_base, to calibrate the token heuristic and for a deployment that wants exact counts.
+val jtokkitVersion = "1.1.0"
+
 java {
     toolchain {
         languageVersion.set(JavaLanguageVersion.of(17))
@@ -66,12 +69,17 @@ dependencies {
     // The MCP server at /mcp (#31, #97, ADR-0021): stateless streamable HTTP on the servlet container.
     implementation("io.modelcontextprotocol.sdk:mcp-core:$mcpVersion")
     implementation("io.modelcontextprotocol.sdk:mcp-json-jackson2:$mcpVersion")
+    // Exact cl100k_base token counts for context packs (#79, docs/adr/0022): compiled against, never
+    // shipped. The heuristic estimator is the default and is calibrated against it in the unit
+    // tests; a deployment that wants exact counts adds the jar and sets contextpack.tokenizer=cl100k.
+    compileOnly("com.knuddels:jtokkit:$jtokkitVersion")
 
     // Unit-test suite only. Pact lives in the contractTest suite; Testcontainers and Cucumber in
     // the integrationTest and acceptanceTest suites (see the `testing { }` block below).
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.mockito.kotlin:mockito-kotlin:5.4.0")
     testImplementation("org.springframework.graphql:spring-graphql-test")
+    testImplementation("com.knuddels:jtokkit:$jtokkitVersion")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -282,6 +290,14 @@ testing {
     suites {
         val test by getting(JvmTestSuite::class) {
             useJUnitJupiter()
+            targets.all {
+                testTask.configure {
+                    // `./gradlew test -DupdateGolden=true` rewrites eval/golden/context-packs (#79),
+                    // which a change to a renderer must commit with it.
+                    systemProperty("updateGolden", providers.systemProperty("updateGolden").getOrElse("false"))
+                    inputs.files(fileTree(rootDir.resolve("../eval/golden"))).withPropertyName("goldenPacks")
+                }
+            }
         }
 
         val integrationTest by registering(JvmTestSuite::class) {

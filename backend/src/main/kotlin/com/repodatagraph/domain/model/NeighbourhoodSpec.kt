@@ -89,6 +89,8 @@ data class NeighbourStep(
     val within: Set<String>? = null,
     val where: Map<String, Any?> = emptyMap(),
     val asOf: Instant? = null,
+    /** With no [asOf], also the edges and far nodes that have ended (#79, a pack's `include.retired`). */
+    val includeRetired: Boolean = false,
 )
 
 /**

@@ -114,7 +114,7 @@ Run from source, the API answers on `http://localhost:8080/mcp` too.
 | `blast_radius` | What a change to a node reaches, with paths and confidences | `GET /api/v1/graph/impact` |
 | `who_owns` | The teams that own a node, and the path that says so | `GET /api/v1/graph/owners` |
 | `why_deploy_failed` | A failed deployment's lineage and what changed since the last success | `GET /api/v1/graph/why-failed` |
-| `context_pack` | A ranked, budgeted subgraph shaped by a template ([#96](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/96)) | `POST /api/v1/context-pack` |
+| `context_pack` | The facts around one or more nodes, ranked, cut to a token budget and written as cited Markdown for a prompt ([#79](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/79), [#96](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/96)); see [Context packs](#context-packs) | `POST /api/v1/context-pack` |
 | `evaluate_policy` | Whether the agent-actions policy allows an action, such as rollback, on the facts given | `POST /api/v1/policy/evaluate` |
 | `upsert_<Type>` | Creates a node of the type, or replaces the properties of the one at its key | `POST /api/v1/nodes/{type}`, then `PUT .../by-key` on 409 |
 
@@ -156,6 +156,125 @@ rate_limited: {"error":"rate_limited","retryAfterSeconds":2}
 The kinds are `invalid`, `unauthenticated`, `forbidden`, `not_found`, `conflict`, `rate_limited`,
 `unavailable` and `error`. A tool called without an argument it needs is refused before anything is
 sent: `invalid: nodeId is required`.
+
+## Context packs
+
+A context pack is the graph around one or more nodes, cut to the room a prompt has and written for a
+model to read ([#79](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/79), [ADR-0022](/adr/0022-context-packs-are-rendered-to-a-budget-by-rules)).
+Every fact in it has an id to quote, and the same question on the same graph gives the same bytes.
+
+**When to use one.** Use a pack when the next step is a prompt: you want what matters around a
+repository, a service or an incident, and you have a token budget. Use a query or `traverse` when a
+program reads the answer, or when you need everything rather than the most relevant part.
+
+### Asking for one
+
+Over MCP, call `context_pack`:
+
+```json
+{"anchors": ["github.com/acme/payments"], "budget": {"maxTokens": 1500}, "includeImpact": true}
+```
+
+Over REST, `POST /api/v1/context-pack` takes the same body. `format` defaults to `markdown` over MCP
+and to `json` over REST, which is the answer #96 gave.
+
+| Field | What it does | Default |
+| --- | --- | --- |
+| `anchors` | 1 to 10 node ids, or any identifier `resolve_node` reads | |
+| `startId`, `template` | Instead of anchors: #96's template walk from one node | |
+| `depth` | Hops from each anchor, 1 to 3 | 2 |
+| `direction` | `both`, `out` or `in` | `both` |
+| `edgeTypes`, `nodeTypes` | Only walk these edges, only reach these types | all but the registry's own |
+| `minConfidence` | Leave out a node whose best path is less sure | 0.5 (0 for a template) |
+| `budget` | `{maxTokens, maxBytes, maxNodes}`, at least one; or a bare number of nodes | 2 000 tokens over MCP |
+| `format` | `markdown`, `jsonld` or `json` | see above |
+| `include` | `provenance` (true), `properties` (`identity`, `summary` or `all`; `summary`), `retired` (false), `stubs` (false) | |
+| `includeImpact` | Also take in what a change to each anchor reaches; not with `asOf` | false |
+| `asOf` | Read the graph as it was then | now |
+
+An anchor the graph does not hold is `404 {"error": "node not found", "missing": [...]}`. One you may
+not see is `403 policy denied`, as a read of it is.
+
+### How a pack is chosen
+
+The candidates are every node within `depth` of an anchor. The policy removes what you may not see
+before anything else happens, so a hidden node uses none of the budget and is never named. Each
+remaining node is scored:
+
+```text
+score = 0.4 · 1/(1 + distance) + 0.3 · confidence + 0.1 · recency + 0.2 · typeWeight[type]
+recency = max(0, 1 − days since the source last saw it / 365)
+```
+
+`distance` and `confidence` are those of the node's best path from an anchor. The type weights are
+Team and Service 1.0, Repository 0.9, CloudResource 0.8, Deployment and Environment 0.6, Pipeline and
+ConfigurationItem 0.5, Artifact 0.4, and 0.3 for any other type. Anchors come first. A tie is broken
+by type, then key. The weights are `contextpack.weights` and `contextpack.type-weights`.
+
+### What the budget means
+
+`maxTokens` and `maxBytes` are measured on the pack as written, header and all. `maxNodes` counts the
+nodes beside the anchors. Nodes are taken in score order. A node that does not fit is skipped, and a
+smaller one after it may still fit. **A pack is never over its budget.**
+
+Tokens are estimated, not counted. The estimate is a line's characters over three, plus two for a
+heading. It is within 15 % of cl100k_base on the golden packs; `contextpack.tokenizer=cl100k` counts
+exactly when JTokkit is on the classpath. Leave your model some headroom. The most a pack may ask
+for is `contextpack.max-tokens` (8 000) or `contextpack.max-bytes` (64 KiB).
+
+### Reading and citing one
+
+```text
+# Context pack (1 anchor, depth 2, asOf current, 594/2 000 tokens)
+## [n1] Repository github.com/acme/payments  (anchor)
+- host: github.com · org: acme · name: payments · defaultBranch: main
+- prov: github conf=1.00 seen=2026-09-01
+- [e1] OWNED_BY{pathPatterns=[*]} → [n3] Team payments-team  (conf=1.00, src=github)
+- [e2] DEPENDS_ON{kind=library, manifest=build.gradle.kts, version=^3.5.0} → [n4] Repository github.com/acme/shared-lib  (conf=0.95, inferred, src=github)
+## [n2] Service payments-api
+...
+## Not included
+- 1 node below confidence 0.5
+```
+
+- `[nN]` is a node and `[eN]` a fact about two of them. Quote them when you rely on a fact.
+- The manifest maps each id to the graph's own: `n3` to `Team:payments-team`, `e1` to
+  `OWNED_BY:Repository:github.com/acme/payments>Team:payments-team`. Over MCP it is the second text
+  block, and its citations are the result's `citations`. Over REST it is in the
+  `X-Sdlc-Context-Manifest` header (base64 JSON), and inline in a `json` or `jsonld` body. For
+  `json` and `jsonld` the header leaves the citations to the body; a Markdown header drops them
+  past 32 KiB and says `citationsOmitted: true`, so ask for `json` to read them.
+- `inferred` marks a fact a rule proposed rather than a source stated. `conf` is how sure the graph
+  is.
+- `## Not included` says what was left out, and why: below confidence, removed by policy, or over
+  budget, naming the best node that did not fit.
+- The ids are the pack's own. They do not carry over to another pack.
+
+A worked prompt:
+
+```text
+You are reviewing a change to github.com/acme/payments. Use only the facts in the context pack
+below, and cite each fact you use by its id, such as [n3] or [e2]. If the pack does not say, say
+that you do not know.
+
+<context pack from context_pack, as returned>
+
+Question: who should review a change to the shared library this repository depends on?
+```
+
+An answer such as "platform [n6] owns shared-lib [n4] ([e5]), which payments depends on ([e2],
+inferred, conf 0.95)" can be checked fact by fact against the manifest.
+
+`format: jsonld` writes the same pack as JSON-LD for a tool that reads linked data. Its `@context` is
+the ontology's, cut to the terms the pack uses. The whole context is at
+`GET /api/v1/ontology/context.jsonld`.
+
+| Setting | Environment | Default |
+| --- | --- | --- |
+| `contextpack.max-tokens` | `CONTEXTPACK_MAX_TOKENS` | `8000` |
+| `contextpack.max-bytes` | `CONTEXTPACK_MAX_BYTES` | `65536` |
+| `contextpack.candidate-limit` | `CONTEXTPACK_CANDIDATE_LIMIT` | `5000` |
+| `contextpack.tokenizer` | `CONTEXTPACK_TOKENIZER` | `heuristic` (or `cl100k`) |
 
 ## The agent query API
 
@@ -220,7 +339,9 @@ with a leading `#` comment that says what it answers. Then run
 - **The anonymous reader** of a read-only instance gets every read tool and every persisted query,
   as it gets every REST read.
 - **Rate limits.** Each caller has a bucket shared by both surfaces: `sdlc.agents.rate-limit`, 120
-  requests a minute with a burst of 30. The anonymous reader is limited by its address.
+  requests a minute with a burst of 30. The anonymous reader is limited by its address. A context
+  pack asked for over REST by an agent or the anonymous reader has a bucket of its own, of the same
+  size.
 - **Bounds.** A persisted query may reach `sdlc.agents.max-depth` (8) deep, select
   `sdlc.agents.max-complexity` (500) fields, and answer lists of `sdlc.agents.max-results` (200).
 - **An audit.** Every question is logged as `agent.query` and counted in

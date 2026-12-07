@@ -14,7 +14,7 @@ thing interactively at `/swagger-ui.html`.
 | `GET` | `/api/v1/connectors/{name}/health` | Whether the source system is reachable now | 200 |
 | `GET` | `/api/v1/connectors/{name}/runs` | This connector's runs, newest first | 200 |
 | `POST` | `/api/v1/connectors/{name}/sync` | Ask a connector to sync now | 200 |
-| `POST` | `/api/v1/context-pack` | Context pack: the bounded subgraph a task needs, walked by a registry template from one node | 200 |
+| `POST` | `/api/v1/context-pack` | Context pack: the bounded subgraph a task needs, cut to a budget and written for a prompt | 200 |
 | `GET` | `/api/v1/deployments/work-items` | What a deployment carries: the changes its artifacts contain and the work items they implement | 200 |
 | `DELETE` | `/api/v1/edges` | Remove a relationship, addressed by its exact triple | 200 |
 | `GET` | `/api/v1/edges` | Every relationship touching a node, under the name this end sees, now or as of an instant (#93) | 200 |
@@ -62,6 +62,7 @@ thing interactively at `/swagger-ui.html`.
 | `POST` | `/api/v1/nodes/{type}/{key}` | Merge a node into another of its type: POST /{type}/{key}/merge (#98); needs graph:admin | 200 |
 | `PUT` | `/api/v1/nodes/{type}/{key}` | Replace a node's properties, keeping its identity; provenance.validTo closes it (#93) | 200 |
 | `GET` | `/api/v1/ontology` | The whole ontology: node types, edge types and their inverses | 200, 400 |
+| `GET` | `/api/v1/ontology/context.jsonld` | The ontology as a JSON-LD context (#79) | 200 |
 | `GET` | `/api/v1/ontology/nodes/{type}` | A single node type | 200 |
 | `GET` | `/api/v1/policy` | The authorisation policy in force: its revision, engine and fail mode | 200 |
 | `POST` | `/api/v1/policy/evaluate` | Whether the agent-actions policy lets the caller take an action on the graph facts it cites | 200 |

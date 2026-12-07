@@ -491,7 +491,7 @@ class Neo4jGraphStore(
                 )
         // An edge property a template narrows by (#96) is compared by name and value, both bound, so no
         // template value reaches the query text.
-        val valid = neighbourValidity(step.asOf)
+        val valid = neighbourValidity(step.asOf, step.includeRetired)
         val rows =
             neo4jClient
                 .query(
@@ -520,12 +520,16 @@ class Neo4jGraphStore(
     }
 
     /**
-     * Which edges and far nodes a neighbourhood step reads: now, the current ones; as of an instant
-     * (#96), those that held then, each far node with the values it held then (#33).
+     * Which edges and far nodes a neighbourhood step reads: now, the current ones, or with
+     * [includeRetired] those that have ended as well (#79); as of an instant (#96), those that held
+     * then, each far node with the values it held then (#33).
      */
-    private fun neighbourValidity(asOf: Instant?): String =
+    private fun neighbourValidity(
+        asOf: Instant?,
+        includeRetired: Boolean,
+    ): String =
         if (asOf == null) {
-            "WHERE r.prov_validTo IS NULL AND o.prov_validTo IS NULL\n" +
+            (if (includeRetired) "" else "WHERE r.prov_validTo IS NULL AND o.prov_validTo IS NULL\n") +
                 "WITH n, r, labels(o)[0] AS otherType, o { .* } AS other"
         } else {
             "WHERE ${ValidityCypher.holds("r")}\nWITH n, r, o, labels(o)[0] AS otherType\n" +
