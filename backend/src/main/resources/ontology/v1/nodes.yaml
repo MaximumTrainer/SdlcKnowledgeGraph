@@ -746,3 +746,27 @@ nodes:
       - { name: citedEdges, type: string, required: false, description: "The relationships it cited, as JSON, since an edge cannot be cited by an edge", examples: ["[{\"type\":\"DEPENDS_ON\",\"fromId\":\"Repository:github.com/acme/payments\",\"toId\":\"Repository:github.com/acme/shared-lib\"}]"] }
       - { name: decidedAt, type: instant, required: true, description: "When the decision was recorded", examples: ["2026-12-01T10:05:00Z"] }
       - { name: decisionRef, type: string, required: true, description: "The correlation id an outcome names it by, as an Sdlc-Decision trailer", examples: [3f2e1d0c-9b8a-4766-8544-332211009988] }
+
+  # The answer-quality harness (#32, ADR-0027): one published run of the golden questions, with its
+  # scores and the report it wrote. The harness's own record of a build, written only when eval.publish
+  # is set and never through the node API; it joins nothing.
+  EvalRun:
+    description: One published run of the answer-quality harness, scored against the golden questions.
+    meta: true
+    identity: [id]
+    displayProperty: runAt
+    examples:
+      - { id: 0f3c2b1a-9d8e-4f7a-8b6c-5d4e3f2a1b0c, runAt: "2026-12-01T10:00:00Z", gitSha: 9fceb02d0ae598e95dc970b74767f19372d61af8, ontologyVersion: 1.15.0, policyRevision: sdlc-authz-1.4.0, passed: true, overall: "{\"precision\":1.0,\"recall\":1.0,\"f1\":1.0}", byType: "{\"blastRadius\":{\"precision\":1.0,\"recall\":1.0}}", report: "{\"passed\":true}" }
+    questions:
+      - How well does the graph answer agents' questions at this build?
+      - Which query type got worse, and since when?
+    properties:
+      - { name: id, type: string, required: true, description: "The run's id, as the eval API names it", examples: [0f3c2b1a-9d8e-4f7a-8b6c-5d4e3f2a1b0c] }
+      - { name: runAt, type: instant, required: true, description: "When the harness ran the golden questions", examples: ["2026-12-01T10:00:00Z"] }
+      - { name: gitSha, type: string, required: true, description: "The commit the harness evaluated", examples: [9fceb02d0ae598e95dc970b74767f19372d61af8] }
+      - { name: ontologyVersion, type: string, required: true, format: semver, description: "The ontology version the evaluated build shipped", examples: [1.15.0] }
+      - { name: policyRevision, type: string, required: true, description: "The authorisation policy revision the evaluated build shipped", examples: [sdlc-authz-1.4.0] }
+      - { name: passed, type: boolean, required: true, description: "Whether every question and query type met its threshold and nothing regressed", examples: [true] }
+      - { name: overall, type: string, required: true, description: "The macro-averaged scores over every question, by metric, as JSON", examples: ["{\"precision\":1.0,\"recall\":1.0,\"f1\":1.0}"] }
+      - { name: byType, type: string, required: true, description: "The macro-averaged scores of each persisted query, by metric, as JSON", examples: ["{\"blastRadius\":{\"precision\":1.0,\"recall\":1.0}}"] }
+      - { name: report, type: string, required: true, description: "The whole report the harness wrote, every question with what it missed, as JSON", examples: ["{\"passed\":true}"] }

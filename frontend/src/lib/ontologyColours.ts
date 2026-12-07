@@ -36,7 +36,9 @@ export const ONTOLOGY_COLOURS: Record<NodeType, string> = {
   Proposal: '#b7791f',
   // The agent decision ledger (#78): a run, and a decision made in it.
   AgentRun: '#553c9a',
-  Decision: '#44337a'
+  Decision: '#44337a',
+  // A published run of the answer-quality harness (#32).
+  EvalRun: '#2c5282'
 }
 
 /** For a type the server knows and this build does not yet: drawn, just not told apart. */

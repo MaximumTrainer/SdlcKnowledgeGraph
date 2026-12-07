@@ -1,7 +1,7 @@
 // GENERATED FROM ontology/v1 - DO NOT EDIT
 // Run ./gradlew generateOntology after changing the registry.
 
-export const ONTOLOGY_VERSION = '1.14.0'
+export const ONTOLOGY_VERSION = '1.15.0'
 
 export interface Provenance {
   sourceSystem: string
@@ -1441,6 +1441,51 @@ export interface Decision {
   decisionRef: string
 }
 
+/** One published run of the answer-quality harness, scored against the golden questions. */
+export interface EvalRun {
+  id: string
+  /**
+   * When the harness ran the golden questions
+   * @example "2026-12-01T10:00:00Z"
+   */
+  runAt: string
+  /**
+   * The commit the harness evaluated
+   * @example "9fceb02d0ae598e95dc970b74767f19372d61af8"
+   */
+  gitSha: string
+  /**
+   * The ontology version the evaluated build shipped
+   * @example "1.15.0"
+   */
+  ontologyVersion: string
+  /**
+   * The authorisation policy revision the evaluated build shipped
+   * @example "sdlc-authz-1.4.0"
+   */
+  policyRevision: string
+  /**
+   * Whether every question and query type met its threshold and nothing regressed
+   * @example true
+   */
+  passed: boolean
+  /**
+   * The macro-averaged scores over every question, by metric, as JSON
+   * @example "{\"precision\":1.0,\"recall\":1.0,\"f1\":1.0}"
+   */
+  overall: string
+  /**
+   * The macro-averaged scores of each persisted query, by metric, as JSON
+   * @example "{\"blastRadius\":{\"precision\":1.0,\"recall\":1.0}}"
+   */
+  byType: string
+  /**
+   * The whole report the harness wrote, every question with what it missed, as JSON
+   * @example "{\"passed\":true}"
+   */
+  report: string
+}
+
 export type NodeType =
   | 'Repository'
   | 'Team'
@@ -1469,6 +1514,7 @@ export type NodeType =
   | 'Proposal'
   | 'AgentRun'
   | 'Decision'
+  | 'EvalRun'
 
 export const NODE_TYPES: readonly NodeType[] = [
   'Repository',
@@ -1497,7 +1543,8 @@ export const NODE_TYPES: readonly NodeType[] = [
   'Subscription',
   'Proposal',
   'AgentRun',
-  'Decision'
+  'Decision',
+  'EvalRun'
 ]
 
 export type EdgeTypeName =

@@ -33,6 +33,7 @@ class YamlOntologyLoaderMetaTest {
                 "Proposal",
                 "AgentRun",
                 "Decision",
+                "EvalRun",
             ),
             meta,
         )
