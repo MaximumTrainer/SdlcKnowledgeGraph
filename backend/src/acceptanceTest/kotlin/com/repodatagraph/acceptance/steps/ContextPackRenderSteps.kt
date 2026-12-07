@@ -156,7 +156,7 @@ class ContextPackRenderSteps(
             request(body)
             assertEquals(200, world.lastStatus(), world.lastResponse().body)
             bodies += world.lastResponse().body.orEmpty()
-            manifests += manifest()
+            manifests.add(manifest())
         }
     }
 

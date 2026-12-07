@@ -142,6 +142,19 @@ class McpToolManifestTest {
     }
 
     @Test
+    fun `context_pack takes anchors or a template, a budget object and a format, none of them required alone (#79)`() {
+        val schema = tool("context_pack").path("inputSchema")
+        val properties = schema.path("properties")
+        assertTrue(schema.path("required").isMissingNode)
+        assertEquals(10, properties.path("anchors").path("maxItems").asInt())
+        assertEquals(listOf("DEPENDS_ON"), properties.path("edgeTypes").path("items").path("enum").map { it.asText() })
+        assertEquals(listOf("Service", "SyncRun"), properties.path("nodeTypes").path("items").path("enum").map { it.asText() })
+        assertEquals(listOf("maxTokens", "maxBytes", "maxNodes"), properties.path("budget").path("properties").fieldNames().asSequence().toList())
+        assertEquals(listOf("markdown", "jsonld", "json"), properties.path("format").path("enum").map { it.asText() })
+        assertEquals(listOf("identity", "summary", "all"), properties.path("include").path("properties").path("properties").path("enum").map { it.asText() })
+    }
+
+    @Test
     fun `every tool says what it is for`() {
         manifest.path("tools").forEach {
             assertTrue(it.path("description").asText().length >= 20, it.path("name").asText())
