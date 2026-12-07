@@ -1,0 +1,19 @@
+# A change to the Lambda reaches the CMDB items that depend on it. billing's 0.4 inferred
+# dependency is below minConfidence 0.5, so billing must not be named.
+id: q-blast-radius-lambda
+query: blastRadius
+variables:
+  nodeId: "CloudResource:aws:arn:aws:lambda:eu-west-1:111111111111:function:payments-api"
+  depth: 2
+  minConfidence: 0.5
+fixtures: [core, aws-prod, servicenow]
+expected:
+  nodes:
+    - "ConfigurationItem:servicenow:acme.service-now.com:ci-payments"
+    - "ConfigurationItem:servicenow:acme.service-now.com:ci-web"
+  edges:
+    - { type: DEPENDS_ON, from: "ConfigurationItem:servicenow:acme.service-now.com:ci-payments", to: "CloudResource:aws:arn:aws:lambda:eu-west-1:111111111111:function:payments-api" }
+    - { type: DEPENDS_ON, from: "ConfigurationItem:servicenow:acme.service-now.com:ci-web", to: "ConfigurationItem:servicenow:acme.service-now.com:ci-payments" }
+  forbidden:
+    - "Repository:github.com/acme/billing"
+tags: [blast-radius, aws, low-confidence]

@@ -4612,7 +4612,7 @@
     },
     "/api/v1/connectors/{name}/runs" : {
       "get" : {
-        "operationId" : "runs_1",
+        "operationId" : "runs_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "name",
@@ -4868,6 +4868,54 @@
         },
         "summary" : "State a relationship between two existing nodes, as manual or as a source the caller's scopes allow",
         "tags" : [ "Edges" ]
+      }
+    },
+    "/api/v1/eval/latest" : {
+      "get" : {
+        "description" : "The report as the harness wrote it: runAt, gitSha, ontologyVersion, policyRevision, passed, overall, byType, questions (each with its scores, missing and unexpected nodes and failures) and failures, with the run's id. 404 when no run has been published.",
+        "operationId" : "latest",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The latest published evaluation report",
+        "tags" : [ "Answer quality" ]
+      }
+    },
+    "/api/v1/eval/runs" : {
+      "get" : {
+        "description" : "Each run's id, when it ran, the build it evaluated, whether it passed and its scores overall and per query type.",
+        "operationId" : "runs_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The published evaluation runs, newest first",
+        "tags" : [ "Answer quality" ]
       }
     },
     "/api/v1/freshness" : {
@@ -7493,6 +7541,9 @@
   }, {
     "description" : "Superseded by /api/v1/edges",
     "name" : "Repositories (deprecated links)"
+  }, {
+    "description" : "How well the graph answers agents' questions, scored against golden questions",
+    "name" : "Answer quality"
   }, {
     "description" : "Versions, retirement, archival and ontology migrations",
     "name" : "Lifecycle"

@@ -508,6 +508,34 @@
       "type" : "string"
     } ]
   }, {
+    "name" : "eval.run.recorded",
+    "level" : "INFO",
+    "message" : "eval run recorded",
+    "description" : "The answer-quality harness published a run (#32). Names the run, the commit it evaluated and whether it passed.",
+    "security" : false,
+    "throwable" : false,
+    "fields" : [ {
+      "name" : "run",
+      "type" : "string"
+    }, {
+      "name" : "gitSha",
+      "type" : "string"
+    }, {
+      "name" : "passed",
+      "type" : "boolean"
+    } ]
+  }, {
+    "name" : "eval.metrics.failed",
+    "level" : "WARN",
+    "message" : "eval scores could not be read",
+    "description" : "The latest published eval run could not be read to refresh sdlc_eval_score (#32); the gauges keep their values.",
+    "security" : false,
+    "throwable" : false,
+    "fields" : [ {
+      "name" : "error",
+      "type" : "string"
+    } ]
+  }, {
     "name" : "agent.run.started",
     "level" : "INFO",
     "message" : "agent run started",

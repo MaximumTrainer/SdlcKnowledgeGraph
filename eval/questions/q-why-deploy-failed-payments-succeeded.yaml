@@ -1,0 +1,16 @@
+# A deployment that succeeded has nothing to explain: only its lineage, and no reasons.
+id: q-why-deploy-failed-payments-succeeded
+query: whyDeployFailed
+variables:
+  deploymentId: "Deployment:payments-production-1"
+fixtures: [core, incidents]
+expected:
+  nodes:
+    - "Artifact:ghcr.io/acme/payments@sha256:a1a1"
+    - "Repository:github.com/acme/payments"
+    - "Pipeline:github-actions:github.com/acme/payments:.github/workflows/ci.yml"
+    - "Environment:production"
+  forbidden:
+    - "reason:NO_PRECEDING_SUCCESS"
+    - "reason:DEPENDENCY_CHANGED"
+tags: [why-deploy-failed, negative]

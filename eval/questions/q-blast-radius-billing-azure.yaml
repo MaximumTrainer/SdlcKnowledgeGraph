@@ -1,0 +1,17 @@
+# billing owns its database outright; the storage account was linked to it by a naming rule at
+# 0.45, below minConfidence 0.5, so it must not be named.
+id: q-blast-radius-billing-azure
+query: blastRadius
+variables:
+  nodeId: "Repository:github.com/acme/billing"
+  depth: 2
+  minConfidence: 0.5
+fixtures: [core, azure-prod]
+expected:
+  nodes:
+    - "CloudResource:azure:/subscriptions/0000/resourceGroups/billing/providers/Microsoft.Sql/servers/billing-db"
+  edges:
+    - { type: OWNS_RESOURCE, from: "Repository:github.com/acme/billing", to: "CloudResource:azure:/subscriptions/0000/resourceGroups/billing/providers/Microsoft.Sql/servers/billing-db" }
+  forbidden:
+    - "CloudResource:azure:/subscriptions/0000/resourceGroups/shared/providers/Microsoft.Storage/storageAccounts/billingexports"
+tags: [blast-radius, azure, low-confidence]

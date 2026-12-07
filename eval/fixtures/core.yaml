@@ -1,0 +1,67 @@
+# The organisation every golden question is asked of (#32): five teams, six repositories, the service
+# and the pipeline payments provides, and who owns and depends on what. As GitHub would report it, at
+# full confidence. Keys follow the registry's identities; relationship ends are node ids.
+nodes:
+  - { type: Team, key: platform-team, props: { name: platform-team }, provenance: { source: github } }
+  - { type: Team, key: payments-team, props: { name: payments-team }, provenance: { source: github } }
+  - { type: Team, key: web-team, props: { name: web-team }, provenance: { source: github } }
+  - { type: Team, key: billing-team, props: { name: billing-team }, provenance: { source: github } }
+  - { type: Team, key: data-team, props: { name: data-team }, provenance: { source: github } }
+
+  - type: Repository
+    key: github.com/acme/payments
+    props: { host: github.com, org: acme, name: payments, url: "https://github.com/acme/payments", defaultBranch: main }
+    provenance: { source: github }
+  - type: Repository
+    key: github.com/acme/web
+    props: { host: github.com, org: acme, name: web, url: "https://github.com/acme/web", defaultBranch: main }
+    provenance: { source: github }
+  - type: Repository
+    key: github.com/acme/billing
+    props: { host: github.com, org: acme, name: billing, url: "https://github.com/acme/billing", defaultBranch: main }
+    provenance: { source: github }
+  - type: Repository
+    key: github.com/acme/shared-lib
+    props: { host: github.com, org: acme, name: shared-lib, url: "https://github.com/acme/shared-lib", defaultBranch: main }
+    provenance: { source: github }
+  - type: Repository
+    key: github.com/acme/ledger
+    props: { host: github.com, org: acme, name: ledger, url: "https://github.com/acme/ledger", defaultBranch: main }
+    provenance: { source: github }
+  # Owned by no one: "who owns it" has no answer, and an answer that names a team is wrong.
+  - type: Repository
+    key: github.com/acme/docs
+    props: { host: github.com, org: acme, name: docs, url: "https://github.com/acme/docs", defaultBranch: main }
+    provenance: { source: github }
+
+  - { type: Service, key: payments-api, props: { name: payments-api }, provenance: { source: github } }
+  - type: Pipeline
+    key: github-actions:github.com/acme/payments:.github/workflows/ci.yml
+    props: { provider: github-actions, repoKey: github.com/acme/payments, repoId: github.com/acme/payments, workflowPath: .github/workflows/ci.yml, name: ci }
+    provenance: { source: github-actions }
+
+  # A registered deploy pipeline's key: restricted, so a viewer or an agent-reader must never see it.
+  - type: ServicePrincipal
+    key: deploy-bot
+    props: { name: deploy-bot, ownedBy: platform-team, kind: service, description: "The production deploy pipeline" }
+    provenance: { source: manual }
+
+edges:
+  - { type: OWNED_BY, from: "Repository:github.com/acme/payments", to: "Team:payments-team", provenance: { source: github } }
+  - { type: OWNED_BY, from: "Repository:github.com/acme/web", to: "Team:web-team", provenance: { source: github } }
+  - { type: OWNED_BY, from: "Repository:github.com/acme/billing", to: "Team:billing-team", provenance: { source: github } }
+  - { type: OWNED_BY, from: "Repository:github.com/acme/shared-lib", to: "Team:platform-team", provenance: { source: github } }
+  # The ledger has two owners: both must be named.
+  - { type: OWNED_BY, from: "Repository:github.com/acme/ledger", to: "Team:data-team", provenance: { source: github } }
+  - { type: OWNED_BY, from: "Repository:github.com/acme/ledger", to: "Team:payments-team", provenance: { source: github } }
+
+  - { type: DEPENDS_ON, from: "Repository:github.com/acme/payments", to: "Repository:github.com/acme/shared-lib", props: { kind: library }, provenance: { source: github } }
+  - { type: DEPENDS_ON, from: "Repository:github.com/acme/billing", to: "Repository:github.com/acme/shared-lib", props: { kind: library }, provenance: { source: github } }
+  - { type: DEPENDS_ON, from: "Repository:github.com/acme/web", to: "Repository:github.com/acme/payments", props: { kind: api }, provenance: { source: github } }
+  - { type: DEPENDS_ON, from: "Repository:github.com/acme/ledger", to: "Repository:github.com/acme/payments", props: { kind: event }, provenance: { source: github } }
+
+  - { type: PROVIDES, from: "Repository:github.com/acme/payments", to: "Service:payments-api", provenance: { source: github } }
+  - type: HAS_PIPELINE
+    from: "Repository:github.com/acme/payments"
+    to: "Pipeline:github-actions:github.com/acme/payments:.github/workflows/ci.yml"
+    provenance: { source: github-actions }

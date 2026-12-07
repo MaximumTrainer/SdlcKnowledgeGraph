@@ -1,0 +1,13 @@
+# Policy-filtered: an agent holding agent-reader is cleared for internal types only, so the
+# service principal is hidden from it on the agent query API too.
+id: q-find-node-service-principal-agent-reader
+query: findNode
+variables:
+  id: "ServicePrincipal:deploy-bot"
+fixtures: [core]
+subject: { kind: agent, name: eval-reader, roles: [agent-reader] }
+expected:
+  nodes: []
+  forbidden:
+    - "ServicePrincipal:deploy-bot"
+tags: [find-node, policy]

@@ -41,8 +41,8 @@ object RouteAuthz {
 
     /**
      * Reads that return no node or property the registry labels: the state of the connectors and
-     * their runs, how fresh each source is, the lifecycle's settings and migrations, the ontology and
-     * the policy itself. With nothing to filter, they are answered to any reader the scopes and roles
+     * their runs, how fresh each source is, the lifecycle's settings and migrations, the answer-quality
+     * reports, the ontology and the policy itself. With nothing to filter, they are answered to any reader the scopes and roles
      * allow, whatever their clearance.
      */
     private val UNLABELLED_READS =
@@ -53,6 +53,8 @@ object RouteAuthz {
             "/api/v1/ontology",
             "/api/v1/lifecycle/migrations",
             "/api/v1/agent/queries",
+            // The answer-quality harness's reports (#32): scored against fixture nodes, not the graph's own.
+            "/api/v1/eval",
         )
 
     /** Reads that answer the node API's own shapes, which PolicyResponseAdvice filters (#97). */

@@ -1,0 +1,27 @@
+# The CMDB (#32): payments' configuration item depends on the Lambda, and the web storefront's CI on
+# payments', as ServiceNow reports them.
+nodes:
+  - type: ConfigurationItem
+    key: "servicenow:acme.service-now.com:ci-payments"
+    props: { sourceSystem: servicenow, instance: acme.service-now.com, sysId: ci-payments, ciName: payments-api, ciClass: cmdb_ci_service }
+    provenance: { source: servicenow }
+  - type: ConfigurationItem
+    key: "servicenow:acme.service-now.com:ci-web"
+    props: { sourceSystem: servicenow, instance: acme.service-now.com, sysId: ci-web, ciName: web-storefront, ciClass: cmdb_ci_service }
+    provenance: { source: servicenow }
+
+edges:
+  - type: DEPENDS_ON
+    from: "ConfigurationItem:servicenow:acme.service-now.com:ci-payments"
+    to: "CloudResource:aws:arn:aws:lambda:eu-west-1:111111111111:function:payments-api"
+    props: { kind: cmdb, relType: "Depends on::Used by" }
+    provenance: { source: servicenow }
+  - type: DEPENDS_ON
+    from: "ConfigurationItem:servicenow:acme.service-now.com:ci-web"
+    to: "ConfigurationItem:servicenow:acme.service-now.com:ci-payments"
+    props: { kind: cmdb, relType: "Depends on::Used by" }
+    provenance: { source: servicenow }
+  - type: RELATES_TO_CI
+    from: "Repository:github.com/acme/payments"
+    to: "ConfigurationItem:servicenow:acme.service-now.com:ci-payments"
+    provenance: { source: servicenow }

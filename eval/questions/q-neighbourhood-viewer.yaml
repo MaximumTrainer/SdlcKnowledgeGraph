@@ -1,0 +1,19 @@
+# Policy-filtered: a person with the viewer role reads payments-team's neighbourhood through
+# /graphql. They are cleared for internal types, which every node here is; the restricted service
+# principal is no part of the expectation and must never be returned.
+id: q-neighbourhood-viewer
+query: nodeNeighbourhood
+variables:
+  id: "Team:payments-team"
+fixtures: [core]
+subject: { kind: user, roles: [viewer] }
+expected:
+  nodes:
+    - "Repository:github.com/acme/payments"
+    - "Repository:github.com/acme/ledger"
+  edges:
+    - { type: OWNED_BY, from: "Repository:github.com/acme/payments", to: "Team:payments-team" }
+    - { type: OWNED_BY, from: "Repository:github.com/acme/ledger", to: "Team:payments-team" }
+  forbidden:
+    - "ServicePrincipal:deploy-bot"
+tags: [neighbourhood, policy]

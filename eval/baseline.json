@@ -1,0 +1,237 @@
+{
+  "overall" : {
+    "precision" : 1.0,
+    "recall" : 1.0,
+    "f1" : 1.0,
+    "weightedRecall" : 0.9894,
+    "edgePrecision" : 1.0,
+    "edgeRecall" : 1.0,
+    "edgeF1" : 1.0
+  },
+  "byType" : {
+    "blastRadius" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 0.9739,
+      "edgePrecision" : 1.0,
+      "edgeRecall" : 1.0,
+      "edgeF1" : 1.0
+    },
+    "findNode" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0
+    },
+    "nodeNeighbourhood" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 0.9969,
+      "edgePrecision" : 1.0,
+      "edgeRecall" : 1.0,
+      "edgeF1" : 1.0
+    },
+    "whoOwns" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 0.99,
+      "edgePrecision" : 1.0,
+      "edgeRecall" : 1.0,
+      "edgeF1" : 1.0
+    },
+    "whyDeployFailed" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0
+    }
+  },
+  "questions" : {
+    "q-blast-radius-billing-azure" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0,
+      "edgePrecision" : 1.0,
+      "edgeRecall" : 1.0,
+      "edgeF1" : 1.0
+    },
+    "q-blast-radius-lambda" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0,
+      "edgePrecision" : 1.0,
+      "edgeRecall" : 1.0,
+      "edgeF1" : 1.0
+    },
+    "q-blast-radius-ledger-upstream" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0
+    },
+    "q-blast-radius-payments-artifact" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0
+    },
+    "q-blast-radius-payments-depth-3" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 0.9722
+    },
+    "q-blast-radius-payments-lambda" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 0.975,
+      "edgePrecision" : 1.0,
+      "edgeRecall" : 1.0,
+      "edgeF1" : 1.0
+    },
+    "q-blast-radius-shared-lib" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 0.9938
+    },
+    "q-blast-radius-web-azure" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 0.85,
+      "edgePrecision" : 1.0,
+      "edgeRecall" : 1.0,
+      "edgeF1" : 1.0
+    },
+    "q-find-node-missing-repo" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0
+    },
+    "q-find-node-payments-lambda" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0
+    },
+    "q-find-node-payments-repo" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0
+    },
+    "q-find-node-service-principal-agent-reader" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0
+    },
+    "q-find-node-service-principal-viewer" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0
+    },
+    "q-neighbourhood-payments" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 0.9938,
+      "edgePrecision" : 1.0,
+      "edgeRecall" : 1.0,
+      "edgeF1" : 1.0
+    },
+    "q-neighbourhood-viewer" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0,
+      "edgePrecision" : 1.0,
+      "edgeRecall" : 1.0,
+      "edgeF1" : 1.0
+    },
+    "q-who-owns-docs" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0,
+      "edgePrecision" : 1.0,
+      "edgeRecall" : 1.0,
+      "edgeF1" : 1.0
+    },
+    "q-who-owns-ledger" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0,
+      "edgePrecision" : 1.0,
+      "edgeRecall" : 1.0,
+      "edgeF1" : 1.0
+    },
+    "q-who-owns-payments" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0,
+      "edgePrecision" : 1.0,
+      "edgeRecall" : 1.0,
+      "edgeF1" : 1.0
+    },
+    "q-who-owns-payments-api-service" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0,
+      "edgePrecision" : 1.0,
+      "edgeRecall" : 1.0,
+      "edgeF1" : 1.0
+    },
+    "q-who-owns-payments-lambda" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 0.95,
+      "edgePrecision" : 1.0,
+      "edgeRecall" : 1.0,
+      "edgeF1" : 1.0
+    },
+    "q-why-deploy-failed-billing-dependency" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0
+    },
+    "q-why-deploy-failed-payments-production" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0
+    },
+    "q-why-deploy-failed-payments-staging" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0
+    },
+    "q-why-deploy-failed-payments-succeeded" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0
+    },
+    "q-why-deploy-failed-web-first-deploy" : {
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0,
+      "weightedRecall" : 1.0
+    }
+  }
+}

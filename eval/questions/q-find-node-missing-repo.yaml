@@ -1,0 +1,11 @@
+# A repository the graph does not hold is not invented: the answer is empty.
+id: q-find-node-missing-repo
+query: findNode
+variables:
+  id: "Repository:github.com/acme/does-not-exist"
+fixtures: [core]
+expected:
+  nodes: []
+  forbidden:
+    - "Repository:github.com/acme/payments"
+tags: [find-node, negative]

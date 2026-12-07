@@ -1,0 +1,10 @@
+# A repository nobody owns has no owner: an answer that names a team is wrong.
+id: q-who-owns-docs
+query: whoOwns
+variables:
+  nodeId: "Repository:github.com/acme/docs"
+fixtures: [core]
+expected:
+  nodes: []
+  edges: []
+tags: [who-owns, negative]

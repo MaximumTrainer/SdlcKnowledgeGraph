@@ -1,0 +1,14 @@
+# A repository with two owners names both.
+id: q-who-owns-ledger
+query: whoOwns
+variables:
+  nodeId: "Repository:github.com/acme/ledger"
+fixtures: [core]
+expected:
+  nodes:
+    - "Team:data-team"
+    - "Team:payments-team"
+  edges:
+    - { type: OWNED_BY, from: "Repository:github.com/acme/ledger", to: "Team:data-team" }
+    - { type: OWNED_BY, from: "Repository:github.com/acme/ledger", to: "Team:payments-team" }
+tags: [who-owns, github]

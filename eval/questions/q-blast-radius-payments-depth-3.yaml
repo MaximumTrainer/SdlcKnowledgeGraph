@@ -1,0 +1,22 @@
+# The third hop adds the web storefront's CMDB item, which depends on payments' item.
+id: q-blast-radius-payments-depth-3
+query: blastRadius
+variables:
+  nodeId: "Repository:github.com/acme/payments"
+  depth: 3
+  minConfidence: 0.5
+fixtures: [core, aws-prod, servicenow]
+expected:
+  nodes:
+    - "CloudResource:aws:arn:aws:lambda:eu-west-1:111111111111:function:payments-api"
+    - "CloudResource:aws:arn:aws:s3:::acme-payments-receipts"
+    - "Repository:github.com/acme/web"
+    - "Repository:github.com/acme/ledger"
+    - "Service:payments-api"
+    - "Pipeline:github-actions:github.com/acme/payments:.github/workflows/ci.yml"
+    - "ConfigurationItem:servicenow:acme.service-now.com:ci-payments"
+    - "CloudResource:aws:arn:aws:dynamodb:eu-west-1:111111111111:table/ledger"
+    - "ConfigurationItem:servicenow:acme.service-now.com:ci-web"
+  forbidden:
+    - "Repository:github.com/acme/billing"
+tags: [blast-radius, servicenow]

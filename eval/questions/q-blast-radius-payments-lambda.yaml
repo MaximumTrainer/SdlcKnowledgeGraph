@@ -1,0 +1,34 @@
+# What a change to payments reaches in two hops: the Lambda it owns (inferred, 0.95) and the CMDB
+# item that depends on it, its bucket, service and pipeline, the repositories that depend on it and
+# the ledger's table. billing reaches the Lambda only through a 0.4 inference, so at minConfidence 0.5
+# its path (0.95 x 0.4) is too weak and it must not be named.
+id: q-blast-radius-payments-lambda
+query: blastRadius
+variables:
+  nodeId: "Repository:github.com/acme/payments"
+  depth: 2
+  minConfidence: 0.5
+fixtures: [core, aws-prod, servicenow]
+expected:
+  nodes:
+    - "CloudResource:aws:arn:aws:lambda:eu-west-1:111111111111:function:payments-api"
+    - "CloudResource:aws:arn:aws:s3:::acme-payments-receipts"
+    - "Repository:github.com/acme/web"
+    - "Repository:github.com/acme/ledger"
+    - "Service:payments-api"
+    - "Pipeline:github-actions:github.com/acme/payments:.github/workflows/ci.yml"
+    - "ConfigurationItem:servicenow:acme.service-now.com:ci-payments"
+    - "CloudResource:aws:arn:aws:dynamodb:eu-west-1:111111111111:table/ledger"
+  edges:
+    - { type: OWNS_RESOURCE, from: "Repository:github.com/acme/payments", to: "CloudResource:aws:arn:aws:lambda:eu-west-1:111111111111:function:payments-api" }
+    - { type: OWNS_RESOURCE, from: "Repository:github.com/acme/payments", to: "CloudResource:aws:arn:aws:s3:::acme-payments-receipts" }
+    - { type: DEPENDS_ON, from: "Repository:github.com/acme/web", to: "Repository:github.com/acme/payments" }
+    - { type: DEPENDS_ON, from: "Repository:github.com/acme/ledger", to: "Repository:github.com/acme/payments" }
+    - { type: PROVIDES, from: "Repository:github.com/acme/payments", to: "Service:payments-api" }
+    - { type: HAS_PIPELINE, from: "Repository:github.com/acme/payments", to: "Pipeline:github-actions:github.com/acme/payments:.github/workflows/ci.yml" }
+    - { type: DEPENDS_ON, from: "ConfigurationItem:servicenow:acme.service-now.com:ci-payments", to: "CloudResource:aws:arn:aws:lambda:eu-west-1:111111111111:function:payments-api" }
+    - { type: OWNS_RESOURCE, from: "Repository:github.com/acme/ledger", to: "CloudResource:aws:arn:aws:dynamodb:eu-west-1:111111111111:table/ledger" }
+  forbidden:
+    - "Repository:github.com/acme/billing"
+thresholds: { precision: 0.9, recall: 0.9 }
+tags: [blast-radius, aws, servicenow, low-confidence]

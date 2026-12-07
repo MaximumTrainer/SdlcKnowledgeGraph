@@ -1,0 +1,93 @@
+# What was deployed to production and staging, and the incident that followed (#32), as the deploy
+# pipelines and ServiceNow report them.
+#
+# payments: commit a1 went out at 10:00 on 1 November and succeeded; shared-lib, which payments
+# depends on, was deployed at 18:00; payments' commit b2 then failed at 10:00 on 2 November. Staging
+# took b2 at noon on 1 November and it succeeded there.
+# web: its first production deployment failed on 3 November, after both payments deployments.
+# billing: succeeded at 09:00 on 1 November, then failed at 09:00 on 2 November at the same commit,
+# with shared-lib deployed in between.
+nodes:
+  - { type: Environment, key: production, props: { name: production, type: production }, provenance: { source: github-actions } }
+  - { type: Environment, key: staging, props: { name: staging, type: staging }, provenance: { source: github-actions } }
+
+  - type: Artifact
+    key: "ghcr.io/acme/payments@sha256:a1a1"
+    props: { registry: ghcr.io, name: acme/payments, digest: "sha256:a1a1", version: "1.4.0", artifactType: container-image }
+    provenance: { source: github-actions }
+  - type: Artifact
+    key: "ghcr.io/acme/payments@sha256:b2b2"
+    props: { registry: ghcr.io, name: acme/payments, digest: "sha256:b2b2", version: "1.5.0", artifactType: container-image }
+    provenance: { source: github-actions }
+  - type: Artifact
+    key: "ghcr.io/acme/shared-lib@sha256:c3c3"
+    props: { registry: ghcr.io, name: acme/shared-lib, digest: "sha256:c3c3", version: "2.1.0", artifactType: container-image }
+    provenance: { source: github-actions }
+  - type: Artifact
+    key: "ghcr.io/acme/web@sha256:d4d4"
+    props: { registry: ghcr.io, name: acme/web, digest: "sha256:d4d4", version: "3.0.0", artifactType: container-image }
+    provenance: { source: github-actions }
+  - type: Artifact
+    key: "ghcr.io/acme/billing@sha256:e5e5"
+    props: { registry: ghcr.io, name: acme/billing, digest: "sha256:e5e5", version: "0.9.0", artifactType: container-image }
+    provenance: { source: github-actions }
+
+  - type: Deployment
+    key: payments-production-1
+    props: { artifactKey: "ghcr.io/acme/payments@sha256:a1a1", artifactId: "ghcr.io/acme/payments@sha256:a1a1", environmentKey: production, environmentId: production, deployedAt: "2026-11-01T10:00:00Z", status: SUCCESS }
+    provenance: { source: github-actions }
+  - type: Deployment
+    key: payments-production-2
+    props: { artifactKey: "ghcr.io/acme/payments@sha256:b2b2", artifactId: "ghcr.io/acme/payments@sha256:b2b2", environmentKey: production, environmentId: production, deployedAt: "2026-11-02T10:00:00Z", status: FAILED }
+    provenance: { source: github-actions }
+  - type: Deployment
+    key: payments-staging-1
+    props: { artifactKey: "ghcr.io/acme/payments@sha256:b2b2", artifactId: "ghcr.io/acme/payments@sha256:b2b2", environmentKey: staging, environmentId: staging, deployedAt: "2026-11-01T12:00:00Z", status: SUCCESS }
+    provenance: { source: github-actions }
+  - type: Deployment
+    key: shared-lib-production-1
+    props: { artifactKey: "ghcr.io/acme/shared-lib@sha256:c3c3", artifactId: "ghcr.io/acme/shared-lib@sha256:c3c3", environmentKey: production, environmentId: production, deployedAt: "2026-11-01T18:00:00Z", status: SUCCESS }
+    provenance: { source: github-actions }
+  - type: Deployment
+    key: web-production-1
+    props: { artifactKey: "ghcr.io/acme/web@sha256:d4d4", artifactId: "ghcr.io/acme/web@sha256:d4d4", environmentKey: production, environmentId: production, deployedAt: "2026-11-03T10:00:00Z", status: FAILED }
+    provenance: { source: github-actions }
+  - type: Deployment
+    key: billing-production-1
+    props: { artifactKey: "ghcr.io/acme/billing@sha256:e5e5", artifactId: "ghcr.io/acme/billing@sha256:e5e5", environmentKey: production, environmentId: production, deployedAt: "2026-11-01T09:00:00Z", status: SUCCESS }
+    provenance: { source: github-actions }
+  - type: Deployment
+    key: billing-production-2
+    props: { artifactKey: "ghcr.io/acme/billing@sha256:e5e5", artifactId: "ghcr.io/acme/billing@sha256:e5e5", environmentKey: production, environmentId: production, deployedAt: "2026-11-02T09:00:00Z", status: FAILED }
+    provenance: { source: github-actions }
+
+  - type: Incident
+    key: "servicenow:acme.service-now.com:inc-payments-1"
+    props: { sourceSystem: servicenow, instance: acme.service-now.com, sysId: inc-payments-1, number: INC0010001, state: In Progress, priority: "1 - Critical", openedAt: "2026-11-02T10:20:00Z" }
+    provenance: { source: servicenow }
+
+edges:
+  - { type: BUILT_FROM, from: "Artifact:ghcr.io/acme/payments@sha256:a1a1", to: "Repository:github.com/acme/payments", props: { commitSha: a1 }, provenance: { source: github-actions } }
+  - { type: BUILT_FROM, from: "Artifact:ghcr.io/acme/payments@sha256:b2b2", to: "Repository:github.com/acme/payments", props: { commitSha: b2 }, provenance: { source: github-actions } }
+  - { type: BUILT_FROM, from: "Artifact:ghcr.io/acme/shared-lib@sha256:c3c3", to: "Repository:github.com/acme/shared-lib", props: { commitSha: c3 }, provenance: { source: github-actions } }
+  - { type: BUILT_FROM, from: "Artifact:ghcr.io/acme/web@sha256:d4d4", to: "Repository:github.com/acme/web", props: { commitSha: d4 }, provenance: { source: github-actions } }
+  - { type: BUILT_FROM, from: "Artifact:ghcr.io/acme/billing@sha256:e5e5", to: "Repository:github.com/acme/billing", props: { commitSha: e5 }, provenance: { source: github-actions } }
+
+  - { type: DEPLOYED_TO, from: "Artifact:ghcr.io/acme/payments@sha256:a1a1", to: "Deployment:payments-production-1", provenance: { source: github-actions } }
+  - { type: DEPLOYED_TO, from: "Artifact:ghcr.io/acme/payments@sha256:b2b2", to: "Deployment:payments-production-2", provenance: { source: github-actions } }
+  - { type: DEPLOYED_TO, from: "Artifact:ghcr.io/acme/payments@sha256:b2b2", to: "Deployment:payments-staging-1", provenance: { source: github-actions } }
+  - { type: DEPLOYED_TO, from: "Artifact:ghcr.io/acme/shared-lib@sha256:c3c3", to: "Deployment:shared-lib-production-1", provenance: { source: github-actions } }
+  - { type: DEPLOYED_TO, from: "Artifact:ghcr.io/acme/web@sha256:d4d4", to: "Deployment:web-production-1", provenance: { source: github-actions } }
+  - { type: DEPLOYED_TO, from: "Artifact:ghcr.io/acme/billing@sha256:e5e5", to: "Deployment:billing-production-1", provenance: { source: github-actions } }
+  - { type: DEPLOYED_TO, from: "Artifact:ghcr.io/acme/billing@sha256:e5e5", to: "Deployment:billing-production-2", provenance: { source: github-actions } }
+
+  - { type: TO_ENVIRONMENT, from: "Deployment:payments-production-1", to: "Environment:production", provenance: { source: github-actions } }
+  - { type: TO_ENVIRONMENT, from: "Deployment:payments-production-2", to: "Environment:production", provenance: { source: github-actions } }
+  - { type: TO_ENVIRONMENT, from: "Deployment:payments-staging-1", to: "Environment:staging", provenance: { source: github-actions } }
+  - { type: TO_ENVIRONMENT, from: "Deployment:shared-lib-production-1", to: "Environment:production", provenance: { source: github-actions } }
+  - { type: TO_ENVIRONMENT, from: "Deployment:web-production-1", to: "Environment:production", provenance: { source: github-actions } }
+  - { type: TO_ENVIRONMENT, from: "Deployment:billing-production-1", to: "Environment:production", provenance: { source: github-actions } }
+  - { type: TO_ENVIRONMENT, from: "Deployment:billing-production-2", to: "Environment:production", provenance: { source: github-actions } }
+
+  - { type: AFFECTS, from: "Incident:servicenow:acme.service-now.com:inc-payments-1", to: "Repository:github.com/acme/payments", provenance: { source: servicenow } }
+  - { type: CAUSED_BY, from: "Incident:servicenow:acme.service-now.com:inc-payments-1", to: "Deployment:payments-production-2", provenance: { source: servicenow } }

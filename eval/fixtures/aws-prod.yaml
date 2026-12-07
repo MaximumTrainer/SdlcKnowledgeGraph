@@ -1,0 +1,39 @@
+# Production on AWS (#32): the payments Lambda and receipts bucket, the ledger's table, and who owns
+# them. Two ownerships were inferred by the link engine; billing's dependency on the Lambda was
+# inferred from a naming rule at 0.4, too weakly to be believed at the default minConfidence of 0.5.
+nodes:
+  - type: CloudResource
+    key: "aws:arn:aws:lambda:eu-west-1:111111111111:function:payments-api"
+    props: { provider: aws, resourceId: "arn:aws:lambda:eu-west-1:111111111111:function:payments-api", resourceType: lambda-function, name: payments-api, region: eu-west-1, accountId: "111111111111" }
+    provenance: { source: aws }
+  - type: CloudResource
+    key: "aws:arn:aws:s3:::acme-payments-receipts"
+    props: { provider: aws, resourceId: "arn:aws:s3:::acme-payments-receipts", resourceType: s3-bucket, name: acme-payments-receipts, region: eu-west-1, accountId: "111111111111" }
+    provenance: { source: aws }
+  - type: CloudResource
+    key: "aws:arn:aws:dynamodb:eu-west-1:111111111111:table/ledger"
+    props: { provider: aws, resourceId: "arn:aws:dynamodb:eu-west-1:111111111111:table/ledger", resourceType: dynamodb-table, name: ledger, region: eu-west-1, accountId: "111111111111" }
+    provenance: { source: aws }
+
+edges:
+  - type: OWNS_RESOURCE
+    from: "Repository:github.com/acme/payments"
+    to: "CloudResource:aws:arn:aws:lambda:eu-west-1:111111111111:function:payments-api"
+    props: { rule: tag, evidence: ["tag=repo"] }
+    provenance: { source: link-engine, confidence: 0.95, inferred: true }
+  - type: OWNS_RESOURCE
+    from: "Repository:github.com/acme/payments"
+    to: "CloudResource:aws:arn:aws:s3:::acme-payments-receipts"
+    props: { rule: manual }
+    provenance: { source: manual }
+  - type: OWNS_RESOURCE
+    from: "Repository:github.com/acme/ledger"
+    to: "CloudResource:aws:arn:aws:dynamodb:eu-west-1:111111111111:table/ledger"
+    props: { rule: deployment }
+    provenance: { source: link-engine, confidence: 0.9, inferred: true }
+  # Low confidence: billing calls the Lambda, according to a naming rule nobody confirmed.
+  - type: DEPENDS_ON
+    from: "Repository:github.com/acme/billing"
+    to: "CloudResource:aws:arn:aws:lambda:eu-west-1:111111111111:function:payments-api"
+    props: { kind: api }
+    provenance: { source: link-engine, confidence: 0.4, inferred: true }

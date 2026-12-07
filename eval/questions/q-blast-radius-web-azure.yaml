@@ -1,0 +1,14 @@
+# web owns its app service through an inferred link at 0.85, which is above minConfidence.
+id: q-blast-radius-web-azure
+query: blastRadius
+variables:
+  nodeId: "Repository:github.com/acme/web"
+  depth: 2
+  minConfidence: 0.5
+fixtures: [core, azure-prod]
+expected:
+  nodes:
+    - "CloudResource:azure:/subscriptions/0000/resourceGroups/web/providers/Microsoft.Web/sites/web-storefront"
+  edges:
+    - { type: OWNS_RESOURCE, from: "Repository:github.com/acme/web", to: "CloudResource:azure:/subscriptions/0000/resourceGroups/web/providers/Microsoft.Web/sites/web-storefront" }
+tags: [blast-radius, azure]

@@ -1,0 +1,18 @@
+# A change to an artifact reaches the deployments of it and, a hop further, the environments
+# they went to; not the repository it was built from, which is upstream.
+id: q-blast-radius-payments-artifact
+query: blastRadius
+variables:
+  nodeId: "Artifact:ghcr.io/acme/payments@sha256:b2b2"
+  depth: 2
+  minConfidence: 0.5
+fixtures: [core, incidents]
+expected:
+  nodes:
+    - "Deployment:payments-production-2"
+    - "Deployment:payments-staging-1"
+    - "Environment:production"
+    - "Environment:staging"
+  forbidden:
+    - "Repository:github.com/acme/payments"
+tags: [blast-radius, deployments]

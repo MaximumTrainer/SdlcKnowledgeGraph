@@ -8,6 +8,7 @@ import au.com.dius.pact.provider.junitsupport.loader.PactFolder
 import au.com.dius.pact.provider.spring.junit5.PactVerificationSpringProvider
 import com.repodatagraph.domain.ontology.OntologyRegistry
 import com.repodatagraph.domain.port.out.AgentLedgerStore
+import com.repodatagraph.domain.port.out.EvalRunStore
 import com.repodatagraph.domain.port.out.GraphStore
 import com.repodatagraph.domain.port.out.ProposalStore
 import com.repodatagraph.support.Neo4jTestcontainersConfig
@@ -57,7 +58,10 @@ class GraphApiContractTest {
     @Autowired
     private lateinit var ledger: AgentLedgerStore
 
-    private val states: ProviderStates by lazy { ProviderStates(graphStore, neo4jClient, registry.version, proposals, ledger) }
+    @Autowired
+    private lateinit var evalRuns: EvalRunStore
+
+    private val states: ProviderStates by lazy { ProviderStates(graphStore, neo4jClient, registry.version, proposals, ledger, evalRuns) }
 
     @BeforeEach
     fun setTarget(context: PactVerificationContext) {
@@ -108,6 +112,9 @@ class GraphApiContractTest {
 
     @State(ProviderStates.COPILOT_DECIDED)
     fun copilotDecidedAndItsDeploymentFailed() = states.copilotDecidedAndItsDeploymentFailed()
+
+    @State(ProviderStates.EVAL_RUN_PUBLISHED)
+    fun evalRunPublished() = states.evalRunPublished()
 
     @State(ProviderStates.PENDING_NAMING_CANDIDATE)
     fun pendingNamingCandidate() = states.pendingNamingCandidate()

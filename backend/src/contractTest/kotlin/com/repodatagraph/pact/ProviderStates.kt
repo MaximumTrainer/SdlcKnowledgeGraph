@@ -4,6 +4,7 @@ import com.repodatagraph.domain.model.AgentRun
 import com.repodatagraph.domain.model.Decision
 import com.repodatagraph.domain.model.DecisionCitation
 import com.repodatagraph.domain.model.DecisionKind
+import com.repodatagraph.domain.model.EvalRun
 import com.repodatagraph.domain.model.GraphEdge
 import com.repodatagraph.domain.model.GraphNode
 import com.repodatagraph.domain.model.NodeKey
@@ -16,6 +17,7 @@ import com.repodatagraph.domain.model.Provenance
 import com.repodatagraph.domain.model.RunStatus
 import com.repodatagraph.domain.model.TargetKey
 import com.repodatagraph.domain.port.out.AgentLedgerStore
+import com.repodatagraph.domain.port.out.EvalRunStore
 import com.repodatagraph.domain.port.out.GraphStore
 import com.repodatagraph.domain.port.out.ProposalStore
 import org.springframework.data.neo4j.core.Neo4jClient
@@ -37,6 +39,7 @@ class ProviderStates(
     private val ontologyVersion: String = "1.4.0",
     private val proposals: ProposalStore? = null,
     private val ledger: AgentLedgerStore? = null,
+    private val evalRuns: EvalRunStore? = null,
 ) {
     /**
      * One repository addressable as `R1`. The store derives ids as `Type:key`, and the repository
@@ -632,6 +635,29 @@ class ProviderStates(
         store.linkOutcome(DECISION_REF, deployment.id, OutcomeKind.DEPLOYMENT_FAILED, failedAt)
     }
 
+    /**
+     * One published run of the answer-quality harness (#32), which failed: its one whoOwns question
+     * missed the owning team and named another. The eval view's report and its trend.
+     */
+    fun evalRunPublished() {
+        emptyGraph()
+        val store = requireNotNull(evalRuns) { "this state needs the eval run store" }
+        val scores = listOf("precision", "recall", "f1", "weightedRecall").associateWith { THREE_QUARTERS }
+        store.save(
+            EvalRun(
+                id = EVAL_RUN_ID,
+                runAt = Instant.parse("2026-12-01T10:00:00Z"),
+                gitSha = "abc1234",
+                ontologyVersion = ontologyVersion,
+                policyRevision = "sdlc-authz-1.4.0",
+                passed = false,
+                overall = scores,
+                byType = mapOf("whoOwns" to scores),
+                report = EVAL_REPORT.trimIndent(),
+            ),
+        )
+    }
+
     private fun emptyGraph() {
         neo4jClient.query("MATCH (n) DETACH DELETE n").run()
     }
@@ -665,6 +691,23 @@ class ProviderStates(
         const val COPILOT_DECIDED = "copilot decided to open a pull request on github.com/acme/payments, and its deployment failed"
         private const val RUN_ID = "pact-run-1"
         private const val DECISION_REF = "pact-ref-1"
+        const val EVAL_RUN_PUBLISHED = "an eval run has been published"
+        private const val EVAL_RUN_ID = "pact-eval-run-1"
+        private const val THREE_QUARTERS = 0.75
+        private const val EVAL_AGGREGATE =
+            """{"precision": 0.75, "recall": 0.75, "f1": 0.75, "weightedRecall": 0.75, "latencyP95Ms": 40, "questions": 1}"""
+        private const val EVAL_REPORT = """
+            {"runAt": "2026-12-01T10:00:00Z", "gitSha": "abc1234", "ontologyVersion": "1.15.0",
+             "policyRevision": "sdlc-authz-1.4.0", "passed": false,
+             "overall": $EVAL_AGGREGATE, "byType": {"whoOwns": $EVAL_AGGREGATE},
+             "questions": [{"id": "q-who-owns-payments", "query": "whoOwns", "tags": ["ownership"],
+               "subject": {"kind": "agent", "roles": []}, "passed": false,
+               "precision": 0.75, "recall": 0.75, "f1": 0.75, "weightedRecall": 0.75, "latencyMs": 40,
+               "missing": ["Team:payments-team"], "unexpected": ["Team:web-team"],
+               "missingEdges": [], "unexpectedEdges": [], "forbiddenHits": [],
+               "failures": [{"reason": "below threshold", "question": "q-who-owns-payments", "detail": "recall 0.75 < 1.00"}]}],
+             "failures": [{"reason": "below threshold", "question": "q-who-owns-payments", "detail": "recall 0.75 < 1.00"}]}
+        """
 
         private const val REPOSITORY_KEY = "R1"
         private const val TEAM_KEY = "platform"
@@ -718,6 +761,7 @@ class ProviderStates(
                 PENDING_NAMING_CANDIDATE,
                 COPILOT_PROPOSED_A_DEPENDENCY,
                 COPILOT_DECIDED,
+                EVAL_RUN_PUBLISHED,
             )
     }
 }
