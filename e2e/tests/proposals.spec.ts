@@ -71,8 +71,10 @@ test.describe('proposal review', () => {
     expect(decided.status).toBe('accepted')
 
     await page.goto(`/nodes/Repository/${dependent}`)
-    const edge = page.getByTestId('relationship').filter({ hasText: dependency })
-    await expect(edge).toContainText('DEPENDS_ON')
+    const edge = page
+      .locator('[data-test="relationship"][data-relationship="DEPENDS_ON"]')
+      .filter({ hasText: dependency })
+    await expect(edge).toHaveCount(1)
     await expect(edge.getByTestId('source-badge')).toHaveText('manual')
     await expect(edge.getByTestId('inferred-badge')).toHaveCount(0)
   })
