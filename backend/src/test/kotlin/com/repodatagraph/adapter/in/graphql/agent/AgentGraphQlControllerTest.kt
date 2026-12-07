@@ -19,6 +19,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
@@ -42,7 +43,15 @@ import java.time.Instant
  * or the APQ extension; bounded in depth, complexity and results; rate limited per caller; and every
  * answer says which query it was, which policy decided it, how fresh each source is and what was cut.
  */
-@WebMvcTest(AgentGraphQlController::class)
+@WebMvcTest(
+    controllers = [AgentGraphQlController::class],
+    properties = [
+        "sdlc.agents.max-depth=6",
+        "sdlc.agents.max-results=2",
+        "sdlc.agents.rate-limit.requests-per-minute=1",
+        "sdlc.agents.rate-limit.burst=3",
+    ],
+)
 @Import(AgentGraphQlControllerTest.Fixtures::class)
 class AgentGraphQlControllerTest {
     @Autowired
@@ -63,17 +72,10 @@ class AgentGraphQlControllerTest {
     @MockitoBean
     private lateinit var audit: AgentQueryAudit
 
+    /** The settings are bound as the application binds them, from application.yml and the properties above. */
     @TestConfiguration
+    @EnableConfigurationProperties(AgentProperties::class)
     class Fixtures {
-        @Bean
-        fun properties() =
-            AgentProperties(
-                maxDepth = 6,
-                maxComplexity = 500,
-                maxResults = 2,
-                rateLimit = AgentProperties.RateLimit(requestsPerMinute = 1, burst = 3),
-            )
-
         @Bean
         fun limiter(properties: AgentProperties) = AgentRateLimiter(properties)
 

@@ -19,6 +19,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
@@ -72,10 +73,8 @@ class AgentApiGateWebTest {
     private lateinit var audit: AgentQueryAudit
 
     @TestConfiguration
+    @EnableConfigurationProperties(AgentProperties::class)
     class Fixtures {
-        @Bean
-        fun properties() = AgentProperties()
-
         @Bean
         fun limiter(properties: AgentProperties) = AgentRateLimiter(properties)
 
