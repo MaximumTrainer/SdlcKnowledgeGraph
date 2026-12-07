@@ -48,6 +48,28 @@ class OntologyDriftCheckTaskTest {
     }
 
     @Test
+    fun `an MCP tool manifest that no longer matches the registry fails, naming it (#97)`() {
+        val fixture = fixture()
+        fixture.generate()
+
+        fixture.mcpTools.writeText("{}\n")
+
+        val failure = assertThrows<IllegalStateException> { fixture.driftCheck() }
+
+        assertTrue(failure.message!!.contains("tools.json"), failure.message)
+    }
+
+    @Test
+    fun `a property added to the registry reaches the MCP tool manifest (#97)`() {
+        val fixture = fixture()
+        fixture.generate()
+        fixture.ontologyDir.resolve("nodes.yaml").appendText("      - { name: slug, type: string, required: true }\n")
+        fixture.generate()
+
+        assertTrue(fixture.mcpTools.readText().contains("\"slug\""))
+    }
+
+    @Test
     fun `freshly generated output passes`() {
         val fixture = fixture()
         fixture.generate()
@@ -121,15 +143,17 @@ class OntologyDriftCheckTaskTest {
         val graphql: File = projectDir.resolve("out/schema.generated.graphqls")
         val typescript: File = projectDir.resolve("out/ontology.ts")
         val json: File = projectDir.resolve("out/ontology.json")
+        val mcpTools: File = projectDir.resolve("out/tools.json")
 
         private val project = ProjectBuilder.builder().withProjectDir(projectDir).build()
 
         fun generate() {
-            val task = project.tasks.register("generateOntology", OntologyCodegenTask::class.java).get()
+            val task = project.tasks.register("generateOntology${counter++}", OntologyCodegenTask::class.java).get()
             task.ontologyDirectory.set(ontologyDir)
             task.graphqlOutput.set(graphql)
             task.typescriptOutput.set(typescript)
             task.jsonOutput.set(json)
+            task.mcpToolsOutput.set(mcpTools)
             task.generate()
         }
 
@@ -139,6 +163,7 @@ class OntologyDriftCheckTaskTest {
             task.graphqlOutput.set(graphql)
             task.typescriptOutput.set(typescript)
             task.jsonOutput.set(json)
+            task.mcpToolsOutput.set(mcpTools)
             task.check()
         }
 
