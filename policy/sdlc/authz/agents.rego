@@ -26,3 +26,15 @@ agent_api_denial := {"policy": "agents.api", "reason": "the agent query API is f
 	object.get(input, ["context", "api"], "") == "agent"
 	input.subject.kind in object.get(data.sdlc.config, ["agent_api", "refused_kinds"], [])
 }
+
+# Outbound webhooks (#76, FR5): a subscription makes the API send requests to an address of its
+# creator's choosing, signed, for as long as it lives. An agent may read the change feed as any read,
+# but may not create, change or remove a subscription through the REST API, whatever its scopes.
+agent_subscription_denial := {
+	"policy": "agents.subscriptions",
+	"reason": "an agent may not manage webhook subscriptions through the REST API",
+} if {
+	input.subject.kind == "agent"
+	input.resource.type == "Subscription"
+	input.action in {"create", "update", "delete"}
+}

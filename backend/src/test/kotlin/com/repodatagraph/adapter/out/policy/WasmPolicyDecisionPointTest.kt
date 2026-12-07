@@ -125,7 +125,7 @@ class WasmPolicyDecisionPointTest {
     fun `it names the revision in force and that it fails closed`() {
         val status = policy.status()
 
-        assertEquals("sdlc-authz-1.1.0", status.revision)
+        assertEquals("sdlc-authz-1.2.0", status.revision)
         assertEquals("embedded-wasm", status.engine)
         assertEquals("closed", status.failMode)
     }
