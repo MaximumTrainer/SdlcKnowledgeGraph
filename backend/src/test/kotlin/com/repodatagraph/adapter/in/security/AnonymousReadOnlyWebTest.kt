@@ -106,7 +106,7 @@ class AnonymousReadOnlyWebTest {
 
     @Test
     fun `a context pack needs no token either, because it only reads (#96)`() {
-        whenever(contextPack.contextPack(any())).thenThrow(NodeNotFoundException(listOf(NodeKey("Repository", "github.com/acme/x"))))
+        whenever(contextPack.render(any())).thenThrow(NodeNotFoundException(listOf(NodeKey("Repository", "github.com/acme/x"))))
 
         mockMvc
             .perform(
@@ -115,7 +115,7 @@ class AnonymousReadOnlyWebTest {
                     .content("""{"startId":"Repository:github.com/acme/x","template":"change-impact","budget":10}"""),
             ).andExpect(status().isNotFound)
 
-        verify(contextPack).contextPack(any())
+        verify(contextPack).render(any())
     }
 
     @Test
