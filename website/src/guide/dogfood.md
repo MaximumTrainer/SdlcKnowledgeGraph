@@ -57,6 +57,20 @@ it. The lifecycle's admin endpoints are writes, so the read-only posture refuses
 page reads its status and offers no controls. Ontology migrations still run at startup, since they
 keep the graph readable by the build that was deployed ([ADR-0014](/adr/0014-data-lifecycle)).
 
+## Agents can ask it
+
+Its MCP server is at `https://sdlc-graph.fly.dev/mcp`, and its agent query API at
+`https://sdlc-graph.fly.dev/graphql/agent` ([Agents and MCP](/guide/agents)). Neither needs a token. Every
+read tool and every persisted query answers the anonymous reader; every write tool is refused as
+every other write is. To connect Claude Code:
+
+```bash
+claude mcp add --transport http sdlc-graph https://sdlc-graph.fly.dev/mcp
+```
+
+[Agents and MCP](/guide/agents#connecting-an-mcp-client-to-the-dogfood) has VS Code, Cursor, Claude Desktop
+and the MCP Inspector.
+
 ## Its data is re-derived, not backed up
 
 Every fact carries provenance and can be written again by re-running what wrote it. So the database

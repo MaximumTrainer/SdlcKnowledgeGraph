@@ -111,6 +111,9 @@ identity provider. Connectors and agents sign in as registered service principal
 Every request is decided by one authorisation policy in Rego, which the API evaluates itself
 ([Governance](/guide/governance)). `--profile governance` adds an Open Policy Agent server that
 serves the same policy, to explore it; the API does not need it.
+AI agents ask the graph through the MCP server at `/mcp` or the agent query API at
+`/graphql/agent`, under the same policy ([Agents and MCP](/guide/agents)); the dogfood instance's
+is `https://sdlc-graph.fly.dev/mcp`.
 
 ## Tests
 
