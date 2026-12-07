@@ -1,7 +1,7 @@
 // GENERATED FROM ontology/v1 - DO NOT EDIT
 // Run ./gradlew generateOntology after changing the registry.
 
-export const ONTOLOGY_VERSION = '1.12.0'
+export const ONTOLOGY_VERSION = '1.13.0'
 
 export interface Provenance {
   sourceSystem: string
@@ -1199,6 +1199,97 @@ export interface Subscription {
   environmentTiers?: string[]
 }
 
+export type ProposalKind = 'node' | 'edge'
+
+export type ProposalStatus = 'pending' | 'accepted' | 'rejected' | 'superseded'
+
+export type ProposalProposedByKind = 'user' | 'service' | 'agent'
+
+/** A node or relationship proposed by an agent, waiting for a person to accept or reject it. */
+export interface Proposal {
+  id: string
+  /**
+   * Whether it proposes a node or a relationship
+   * @example "edge"
+   */
+  kind: ProposalKind
+  /**
+   * The node or relationship type it proposes
+   * @example "DEPENDS_ON"
+   */
+  type: string
+  /**
+   * The proposed fact as JSON: its type, properties, ends and whether it creates or updates
+   * @example "{\"type\":\"Team\",\"props\":{\"name\":\"payments\"},\"op\":\"create\"}"
+   */
+  payload: string
+  /**
+   * Where the proposal stands: waiting, decided, or replaced by a later proposal
+   * @example "pending"
+   */
+  status: ProposalStatus
+  /**
+   * What it is about: a node's id, or a relationship's type and the ids of its ends
+   * @example "DEPENDS_ON:Repository:github.com/acme/payments>Repository:github.com/acme/shared-lib"
+   */
+  targetKey: string
+  /**
+   * The id of the subject that proposed it
+   * @example "copilot"
+   */
+  proposedBy: string
+  /**
+   * What kind of subject proposed it
+   * @example "agent"
+   */
+  proposedByKind: ProposalProposedByKind
+  /**
+   * How sure the proposer was, from 0 up to but not including 1
+   * @example 0.9
+   */
+  confidence: number
+  /**
+   * Why the proposer believes it, in its own words
+   * @example "declared in build.gradle.kts line 42"
+   */
+  rationale?: string
+  /**
+   * Where the proposer found it: files, lines or links a curator can check
+   * @example ["build.gradle.kts:42"]
+   */
+  evidence?: string[]
+  /**
+   * What the graph lacked when it was proposed, such as an end not yet written
+   * @example ["toId not found"]
+   */
+  warnings?: string[]
+  /**
+   * When it was proposed, the order the queue is read in
+   * @example "2026-12-01T10:00:00Z"
+   */
+  createdAt: string
+  /**
+   * When it was accepted or rejected
+   * @example "2026-12-02T10:00:00Z"
+   */
+  decidedAt?: string
+  /**
+   * Who accepted or rejected it, or auto where the auto-accept policy did
+   * @example "alice"
+   */
+  decidedBy?: string
+  /**
+   * Why it was rejected, which the proposer is told if it proposes the same again
+   * @example "the manifest says api"
+   */
+  reason?: string
+  /**
+   * The id of the rejected proposal this one reopens with new evidence
+   * @example "9a8b7c6d-5e4f-3a2b-1c0d-ef0123456789"
+   */
+  supersedes?: string
+}
+
 export type NodeType =
   | 'Repository'
   | 'Team'
@@ -1224,6 +1315,7 @@ export type NodeType =
   | 'ServicePrincipal'
   | 'ChangeEvent'
   | 'Subscription'
+  | 'Proposal'
 
 export const NODE_TYPES: readonly NodeType[] = [
   'Repository',
@@ -1249,7 +1341,8 @@ export const NODE_TYPES: readonly NodeType[] = [
   'OntologyMigration',
   'ServicePrincipal',
   'ChangeEvent',
-  'Subscription'
+  'Subscription',
+  'Proposal'
 ]
 
 export type EdgeTypeName =
@@ -1272,6 +1365,8 @@ export type EdgeTypeName =
   | 'IMPLEMENTS'
   | 'TRACKED_IN'
   | 'PRODUCED'
+  | 'PROPOSED_BY'
+  | 'SUPERSEDES'
 
 export const EDGE_TYPES: readonly EdgeTypeName[] = [
   'OWNED_BY',
@@ -1292,7 +1387,9 @@ export const EDGE_TYPES: readonly EdgeTypeName[] = [
   'CONTAINS',
   'IMPLEMENTS',
   'TRACKED_IN',
-  'PRODUCED'
+  'PRODUCED',
+  'PROPOSED_BY',
+  'SUPERSEDES'
 ]
 
 export type ContextPackTemplate = 'change-impact' | 'incident-triage' | 'data-consumers'

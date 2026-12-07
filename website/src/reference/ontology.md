@@ -4,7 +4,7 @@
 # Ontology reference
 
 Every type the graph may contain, as declared by the registry. This page describes ontology
-**v1.12.0**. It is generated, so a type added to the registry appears here without
+**v1.13.0**. It is generated, so a type added to the registry appears here without
 anyone writing a page for it.
 
 ## Node types
@@ -789,6 +789,54 @@ Example:
 }
 ```
 
+### Proposal
+
+A node or relationship proposed by an agent, waiting for a person to accept or reject it.
+
+Identity: `id`
+
+Answers:
+
+- What has an agent proposed that nobody has decided yet?
+- Which proposals were rejected, by whom, and why?
+
+| Property | Type | Required | Description | Example |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes | The proposal's id, as its API names it | `2b7c9e4a-0d1f-4a3b-8c5e-6f7a8b9c0d1e` |
+| `kind` | `string`, one of `node`, `edge` | yes | Whether it proposes a node or a relationship | `edge` |
+| `type` | `string` | yes | The node or relationship type it proposes | `DEPENDS_ON` |
+| `payload` | `string` | yes | The proposed fact as JSON: its type, properties, ends and whether it creates or updates | `{"type":"Team","props":{"name":"payments"},"op":"create"}` |
+| `status` | `string`, one of `pending`, `accepted`, `rejected`, `superseded` | yes | Where the proposal stands: waiting, decided, or replaced by a later proposal | `pending` |
+| `targetKey` | `string` | yes | What it is about: a node's id, or a relationship's type and the ids of its ends | `DEPENDS_ON:Repository:github.com/acme/payments>Repository:github.com/acme/shared-lib` |
+| `proposedBy` | `string` | yes | The id of the subject that proposed it | `copilot` |
+| `proposedByKind` | `string`, one of `user`, `service`, `agent` | yes | What kind of subject proposed it | `agent` |
+| `confidence` | `float` | yes | How sure the proposer was, from 0 up to but not including 1 | `0.9` |
+| `rationale` | `string` | no | Why the proposer believes it, in its own words | `declared in build.gradle.kts line 42` |
+| `evidence` | `string[]` | no | Where the proposer found it: files, lines or links a curator can check | `["build.gradle.kts:42"]` |
+| `warnings` | `string[]` | no | What the graph lacked when it was proposed, such as an end not yet written | `["toId not found"]` |
+| `createdAt` | `instant` | yes | When it was proposed, the order the queue is read in | `2026-12-01T10:00:00Z` |
+| `decidedAt` | `instant` | no | When it was accepted or rejected | `2026-12-02T10:00:00Z` |
+| `decidedBy` | `string` | no | Who accepted or rejected it, or auto where the auto-accept policy did | `alice` |
+| `reason` | `string` | no | Why it was rejected, which the proposer is told if it proposes the same again | `the manifest says api` |
+| `supersedes` | `string` | no | The id of the rejected proposal this one reopens with new evidence | `9a8b7c6d-5e4f-3a2b-1c0d-ef0123456789` |
+
+Example:
+
+```json
+{
+  "id": "2b7c9e4a-0d1f-4a3b-8c5e-6f7a8b9c0d1e",
+  "kind": "edge",
+  "type": "DEPENDS_ON",
+  "payload": "{\"type\":\"DEPENDS_ON\",\"props\":{\"kind\":\"library\"},\"fromId\":\"Repository:github.com/acme/payments\",\"toId\":\"Repository:github.com/acme/shared-lib\",\"op\":\"create\"}",
+  "status": "pending",
+  "targetKey": "DEPENDS_ON:Repository:github.com/acme/payments>Repository:github.com/acme/shared-lib",
+  "proposedBy": "copilot",
+  "proposedByKind": "agent",
+  "confidence": 0.9,
+  "createdAt": "2026-12-01T10:00:00Z"
+}
+```
+
 ## Relationship types
 
 An edge is stored once and read in both directions: the inverse is a traversal name, not a
@@ -815,6 +863,8 @@ second relationship.
 | `IMPLEMENTS` | Change | ExternalWorkItem | `IMPLEMENTED_BY` | A change implements a work item in the system that owns it. |
 | `TRACKED_IN` | ExternalWorkItem | Team | `TRACKS` | A work item is tracked by a team. |
 | `PRODUCED` | SyncRun | Repository, Team, Service, Pipeline, Artifact, Deployment, Environment, CloudResource, ConfigurationItem, Library, IacFile, ChangeRequest, Incident, Change, PullRequest, ExternalWorkItem | `PRODUCED_BY` | A sync run asserted this node. |
+| `PROPOSED_BY` | Repository, Team, Service, Pipeline, Artifact, Deployment, Environment, CloudResource, ConfigurationItem, Library, IacFile, ChangeRequest, Incident, Change, PullRequest, ExternalWorkItem | Proposal | `PROPOSED` | A node was written by accepting this proposal. |
+| `SUPERSEDES` | Proposal | Proposal | `SUPERSEDED_BY` | A proposal reopens a rejected proposal of the same fact with new evidence. |
 
 ### Relationship properties
 

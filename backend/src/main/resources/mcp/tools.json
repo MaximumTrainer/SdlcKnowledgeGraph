@@ -1,5 +1,5 @@
 {
-  "ontologyVersion": "1.12.0",
+  "ontologyVersion": "1.13.0",
   "tools": [
     {
       "name": "describe_ontology",
@@ -54,7 +54,8 @@
               "OntologyMigration",
               "ServicePrincipal",
               "ChangeEvent",
-              "Subscription"
+              "Subscription",
+              "Proposal"
             ],
             "description": "Only nodes of this type"
           },
@@ -134,7 +135,8 @@
               "OntologyMigration",
               "ServicePrincipal",
               "ChangeEvent",
-              "Subscription"
+              "Subscription",
+              "Proposal"
             ],
             "description": "The node's type"
           },
@@ -202,7 +204,9 @@
               "CONTAINS",
               "IMPLEMENTS",
               "TRACKED_IN",
-              "PRODUCED"
+              "PRODUCED",
+              "PROPOSED_BY",
+              "SUPERSEDES"
             ],
             "description": "Only edges of this type"
           }
@@ -259,7 +263,9 @@
                 "CONTAINS",
                 "IMPLEMENTS",
                 "TRACKED_IN",
-                "PRODUCED"
+                "PRODUCED",
+                "PROPOSED_BY",
+                "SUPERSEDES"
               ]
             },
             "description": "Only along these edge types"
@@ -292,7 +298,8 @@
                 "OntologyMigration",
                 "ServicePrincipal",
                 "ChangeEvent",
-                "Subscription"
+                "Subscription",
+                "Proposal"
               ]
             },
             "description": "Only to these node types"
@@ -479,7 +486,9 @@
                 "CONTAINS",
                 "IMPLEMENTS",
                 "TRACKED_IN",
-                "PRODUCED"
+                "PRODUCED",
+                "PROPOSED_BY",
+                "SUPERSEDES"
               ]
             },
             "description": "Only walk these edge types"
@@ -512,7 +521,8 @@
                 "OntologyMigration",
                 "ServicePrincipal",
                 "ChangeEvent",
-                "Subscription"
+                "Subscription",
+                "Proposal"
               ]
             },
             "description": "Only reach these node types"
@@ -676,7 +686,8 @@
                 "OntologyMigration",
                 "ServicePrincipal",
                 "ChangeEvent",
-                "Subscription"
+                "Subscription",
+                "Proposal"
               ]
             },
             "description": "Only changes to these node types, and to edges touching them"

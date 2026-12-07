@@ -654,3 +654,37 @@ nodes:
       # The derived events' filters (#89): which kinds of event, and in which environment tiers.
       - { name: ops, type: "string[]", required: false, description: "The kinds of event it follows; family.* follows a family", examples: [[work_item.live]] }
       - { name: environmentTiers, type: "string[]", required: false, description: "The environment tiers whose derived events it follows", examples: [[production]] }
+
+  # A fact an agent or a connector proposes rather than writes (#74, ADR-0025): any node or edge the
+  # ontology allows, held for a curator to accept or reject. Written only through /api/v1/proposals,
+  # which validates the fact as a direct write would; the generic node API refuses it. Its provenance
+  # is the proposer's inference; accepting it writes the fact with the decider's. Decided once, and a
+  # decision is logged on the change feed as proposal.accepted or proposal.rejected.
+  Proposal:
+    description: A node or relationship proposed by an agent, waiting for a person to accept or reject it.
+    meta: true
+    identity: [id]
+    displayProperty: targetKey
+    examples:
+      - { id: 2b7c9e4a-0d1f-4a3b-8c5e-6f7a8b9c0d1e, kind: edge, type: DEPENDS_ON, payload: "{\"type\":\"DEPENDS_ON\",\"props\":{\"kind\":\"library\"},\"fromId\":\"Repository:github.com/acme/payments\",\"toId\":\"Repository:github.com/acme/shared-lib\",\"op\":\"create\"}", status: pending, targetKey: "DEPENDS_ON:Repository:github.com/acme/payments>Repository:github.com/acme/shared-lib", proposedBy: copilot, proposedByKind: agent, confidence: 0.9, createdAt: "2026-12-01T10:00:00Z" }
+    questions:
+      - What has an agent proposed that nobody has decided yet?
+      - Which proposals were rejected, by whom, and why?
+    properties:
+      - { name: id, type: string, required: true, description: "The proposal's id, as its API names it", examples: [2b7c9e4a-0d1f-4a3b-8c5e-6f7a8b9c0d1e] }
+      - { name: kind, type: string, required: true, description: "Whether it proposes a node or a relationship", enum: [node, edge], examples: [edge] }
+      - { name: type, type: string, required: true, description: "The node or relationship type it proposes", examples: [DEPENDS_ON] }
+      - { name: payload, type: string, required: true, description: "The proposed fact as JSON: its type, properties, ends and whether it creates or updates", examples: ["{\"type\":\"Team\",\"props\":{\"name\":\"payments\"},\"op\":\"create\"}"] }
+      - { name: status, type: string, required: true, description: "Where the proposal stands: waiting, decided, or replaced by a later proposal", enum: [pending, accepted, rejected, superseded], examples: [pending] }
+      - { name: targetKey, type: string, required: true, description: "What it is about: a node's id, or a relationship's type and the ids of its ends", examples: ["DEPENDS_ON:Repository:github.com/acme/payments>Repository:github.com/acme/shared-lib"] }
+      - { name: proposedBy, type: string, required: true, description: "The id of the subject that proposed it", examples: [copilot] }
+      - { name: proposedByKind, type: string, required: true, description: "What kind of subject proposed it", enum: [user, service, agent], examples: [agent] }
+      - { name: confidence, type: float, required: true, description: "How sure the proposer was, from 0 up to but not including 1", examples: [0.9] }
+      - { name: rationale, type: string, required: false, description: "Why the proposer believes it, in its own words", examples: [declared in build.gradle.kts line 42] }
+      - { name: evidence, type: "string[]", required: false, description: "Where the proposer found it: files, lines or links a curator can check", examples: [["build.gradle.kts:42"]] }
+      - { name: warnings, type: "string[]", required: false, description: "What the graph lacked when it was proposed, such as an end not yet written", examples: [["toId not found"]] }
+      - { name: createdAt, type: instant, required: true, description: "When it was proposed, the order the queue is read in", examples: ["2026-12-01T10:00:00Z"] }
+      - { name: decidedAt, type: instant, required: false, description: "When it was accepted or rejected", examples: ["2026-12-02T10:00:00Z"] }
+      - { name: decidedBy, type: string, required: false, description: "Who accepted or rejected it, or auto where the auto-accept policy did", examples: [alice] }
+      - { name: reason, type: string, required: false, description: "Why it was rejected, which the proposer is told if it proposes the same again", examples: [the manifest says api] }
+      - { name: supersedes, type: string, required: false, description: "The id of the rejected proposal this one reopens with new evidence", examples: [9a8b7c6d-5e4f-3a2b-1c0d-ef0123456789] }

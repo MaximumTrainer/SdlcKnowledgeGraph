@@ -829,6 +829,66 @@ type SubscriptionNode implements GraphNode {
   provenance: Provenance!
 }
 
+"""The values Proposal.kind may take."""
+enum ProposalKind {
+  node
+  edge
+}
+
+"""The values Proposal.status may take."""
+enum ProposalStatus {
+  pending
+  accepted
+  rejected
+  superseded
+}
+
+"""The values Proposal.proposedByKind may take."""
+enum ProposalProposedByKind {
+  user
+  service
+  agent
+}
+
+"""A node or relationship proposed by an agent, waiting for a person to accept or reject it."""
+type ProposalNode implements GraphNode {
+  id: ID!
+  key: String!
+  """Whether it proposes a node or a relationship. One of ProposalKind."""
+  kind: String!
+  """The node or relationship type it proposes"""
+  type: String!
+  """The proposed fact as JSON: its type, properties, ends and whether it creates or updates"""
+  payload: String!
+  """Where the proposal stands: waiting, decided, or replaced by a later proposal. One of ProposalStatus."""
+  status: String!
+  """What it is about: a node's id, or a relationship's type and the ids of its ends"""
+  targetKey: String!
+  """The id of the subject that proposed it"""
+  proposedBy: String!
+  """What kind of subject proposed it. One of ProposalProposedByKind."""
+  proposedByKind: String!
+  """How sure the proposer was, from 0 up to but not including 1"""
+  confidence: Float!
+  """Why the proposer believes it, in its own words"""
+  rationale: String
+  """Where the proposer found it: files, lines or links a curator can check"""
+  evidence: [String!]
+  """What the graph lacked when it was proposed, such as an end not yet written"""
+  warnings: [String!]
+  """When it was proposed, the order the queue is read in"""
+  createdAt: String!
+  """When it was accepted or rejected"""
+  decidedAt: String
+  """Who accepted or rejected it, or auto where the auto-accept policy did"""
+  decidedBy: String
+  """Why it was rejected, which the proposer is told if it proposes the same again"""
+  reason: String
+  """The id of the rejected proposal this one reopens with new evidence"""
+  supersedes: String
+  provenance: Provenance!
+}
+
 enum EdgeType {
   OWNED_BY
   OWNS_RESOURCE
@@ -849,6 +909,8 @@ enum EdgeType {
   IMPLEMENTS
   TRACKED_IN
   PRODUCED
+  PROPOSED_BY
+  SUPERSEDES
 }
 
 type Edge {
