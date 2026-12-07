@@ -11,6 +11,7 @@ import PolicyView from './views/PolicyView.vue'
 import CandidateLinksView from './views/CandidateLinksView.vue'
 import ProposalsView from './views/ProposalsView.vue'
 import AgentsAdminView from './views/AgentsAdminView.vue'
+import EvalReportView from './views/EvalReportView.vue'
 import NotFound from './views/NotFound.vue'
 import AuthCallback from './views/AuthCallback.vue'
 import { apiClient } from './services/api'
@@ -67,6 +68,7 @@ const router = createRouter({
     { path: '/admin/lifecycle', component: LifecycleView },
     { path: '/admin/policy', component: PolicyView },
     { path: '/admin/agents', component: AgentsAdminView },
+    { path: '/admin/eval', component: EvalReportView },
     { path: CALLBACK_PATH, component: AuthCallback },
     { path: '/repositories', redirect: '/nodes/Repository' },
     { path: '/repositories/new', redirect: '/nodes/Repository/new' },

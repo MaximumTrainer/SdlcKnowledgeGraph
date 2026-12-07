@@ -64,6 +64,7 @@ onMounted(() => {
           <router-link to="/admin/lifecycle" class="header-link">Lifecycle</router-link>
           <router-link to="/admin/policy" class="header-link">Policy</router-link>
           <router-link to="/admin/agents" class="header-link">Agents</router-link>
+          <router-link to="/admin/eval" class="header-link">Eval</router-link>
           <template v-if="username">
             <span class="header-user" data-test="signed-in-user">{{ username }}</span>
             <button
