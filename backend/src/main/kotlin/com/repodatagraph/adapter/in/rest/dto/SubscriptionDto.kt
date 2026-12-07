@@ -20,6 +20,16 @@ data class ChangeFiltersDto(
     val nodeId: String? = null,
     @field:Schema(description = "Hops of nodeId's neighbourhood followed, 1 or 2", example = "1")
     val depth: Int? = null,
+    @field:Schema(
+        description = "Kinds of event followed, such as work_item.live; family.* follows a family, such as work_item.*",
+        example = "[\"work_item.live\"]",
+    )
+    val ops: List<String>? = null,
+    @field:Schema(
+        description = "Environment tiers whose derived events are followed: production, pre_production, development, other",
+        example = "[\"production\"]",
+    )
+    val environmentTiers: List<String>? = null,
 ) {
     fun toFilters() =
         ChangeFilters(
@@ -28,6 +38,8 @@ data class ChangeFiltersDto(
             keyPrefix = keyPrefix?.takeIf { it.isNotEmpty() },
             nodeId = nodeId?.takeIf { it.isNotBlank() },
             depth = depth,
+            ops = ops.orEmpty().toCollection(linkedSetOf()),
+            environmentTiers = environmentTiers.orEmpty().toCollection(linkedSetOf()),
         )
 
     companion object {
@@ -38,6 +50,8 @@ data class ChangeFiltersDto(
                 keyPrefix = filters.keyPrefix,
                 nodeId = filters.nodeId,
                 depth = filters.depth,
+                ops = filters.ops.toList().ifEmpty { null },
+                environmentTiers = filters.environmentTiers.toList().ifEmpty { null },
             )
     }
 }

@@ -339,9 +339,12 @@ class WorkItemEventSteps(
         assertEquals(WORK_ITEM, events.single().text("workItemUri"), events.toString())
     }
 
-    /** Writes the deployment and links it as the deployment ingest does; returns its id. */
+    /**
+     * Writes the deployment and links it as the deployment ingest does; returns its id. Once it has
+     * an id, the same properties are written to it again.
+     */
     private fun upsert(deployment: Deployed): String {
-        val id = created("Deployment", deployment.props)
+        val id = if (deployment.id.isEmpty()) created("Deployment", deployment.props) else replaced(deployment)
         edge("DEPLOYED_TO", deployment.artifactId, id)
         edge("TO_ENVIRONMENT", id, deployment.environmentId)
         return id
@@ -374,6 +377,16 @@ class WorkItemEventSteps(
         world.post("/api/v1/nodes/$type", mapOf("props" to props))
         assertTrue(world.lastStatus() in SUCCESSFUL) { "creating $type: ${world.lastResponse().body}" }
         return world.lastBody().path("id").asText()
+    }
+
+    private fun replaced(deployment: Deployed): String {
+        world.putExpanding(
+            "/api/v1/nodes/Deployment/by-key?key={key}",
+            mapOf("props" to deployment.props),
+            deployment.id.substringAfter(':'),
+        )
+        assertTrue(world.lastStatus() in SUCCESSFUL) { "replacing Deployment: ${world.lastResponse().body}" }
+        return deployment.id
     }
 
     private fun edge(

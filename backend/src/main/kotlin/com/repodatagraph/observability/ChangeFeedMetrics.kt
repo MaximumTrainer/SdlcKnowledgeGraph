@@ -1,5 +1,7 @@
 package com.repodatagraph.observability
 
+import com.repodatagraph.domain.model.ChangeOp
+import com.repodatagraph.domain.model.DerivedEvent
 import io.micrometer.core.instrument.Counter
 import io.micrometer.core.instrument.Gauge
 import io.micrometer.core.instrument.MeterRegistry
@@ -15,6 +17,7 @@ import java.util.concurrent.atomic.AtomicReference
  * - `sdlc_changefeed_stream_clients`, the clients following the stream now;
  * - `sdlc_changefeed_deliveries_total{outcome}`, webhook attempts, delivered or failed;
  * - `sdlc_changefeed_deadletters_total`, subscriptions given up on;
+ * - `sdlc_changefeed_derived_total{op}`, work item lifecycle events derived (#89), by kind;
  * - `sdlc_changefeed_lag_seconds`, how long the oldest event any subscription has yet to receive has
  *   waited, the largest across them.
  *
@@ -32,6 +35,7 @@ class ChangeFeedMetrics(
     private val delivered = meters.counter(DELIVERIES, OUTCOME, "delivered")
     private val failed = meters.counter(DELIVERIES, OUTCOME, "failed")
     private val deadLetters: Counter = meters.counter(DEAD_LETTERS)
+    private val derivedByOp: Map<ChangeOp, Counter> = DERIVED_OPS.associateWith { meters.counter(DERIVED, OP, it.wireName) }
 
     init {
         Gauge
@@ -63,6 +67,9 @@ class ChangeFeedMetrics(
 
     fun lag(seconds: Double) = lag.set(seconds)
 
+    /** Counts [events], each by its kind; called once they are in the log. */
+    fun derived(events: List<DerivedEvent>) = events.forEach { derivedByOp[it.op]?.increment() }
+
     private fun latestSequence(): Long {
         // A scrape must not fail for want of the database: it reports the last value it read.
         sequenceSource?.let { source -> runCatching(source).onSuccess { sequence.set(it) } }
@@ -75,6 +82,10 @@ class ChangeFeedMetrics(
         const val DELIVERIES = "sdlc.changefeed.deliveries"
         const val DEAD_LETTERS = "sdlc.changefeed.deadletters"
         const val LAG = "sdlc.changefeed.lag.seconds"
+        const val DERIVED = "sdlc.changefeed.derived"
         const val OUTCOME = "outcome"
+        const val OP = "op"
+        val DERIVED_OPS =
+            listOf(ChangeOp.WORK_ITEM_LIVE, ChangeOp.WORK_ITEM_REGRESSED, ChangeOp.DEPLOYMENT_FAILED, ChangeOp.DEPLOYMENT_LINEAGE_UNKNOWN)
     }
 }

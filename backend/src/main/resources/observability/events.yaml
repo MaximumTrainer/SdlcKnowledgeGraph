@@ -329,6 +329,12 @@ events:
     fields:
       - { name: removed, type: int }
       - { name: before, type: instant }
+  - name: changefeed.derivation.skipped
+    level: WARN
+    message: lifecycle derivation skipped trimmed events
+    description: Deriving the work item lifecycle events (#89) had fallen so far behind that the archive trimmed events it had yet to read. It resumes at the oldest event the log keeps; deployments only the skipped events touched have no derived events.
+    fields:
+      - { name: skipped, type: int }
   # Link resolution (#28)
   - name: links.scheduled
     level: INFO

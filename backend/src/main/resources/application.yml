@@ -178,6 +178,10 @@ changefeed:
   allow-insecure-targets: ${CHANGEFEED_ALLOW_INSECURE_TARGETS:false}
   dispatch-interval: ${CHANGEFEED_DISPATCH_INTERVAL:PT5S}
   poll-interval: ${CHANGEFEED_POLL_INTERVAL:PT1S}
+  # How often the work item lifecycle events (#89, ADR-0024) are derived from the log, and how many
+  # events of the log one round reads at most.
+  derive-interval: ${CHANGEFEED_DERIVE_INTERVAL:PT1S}
+  derive-batch-size: ${CHANGEFEED_DERIVE_BATCH_SIZE:500}
 
 sdlc:
   read-only: ${SDLC_READ_ONLY:false}

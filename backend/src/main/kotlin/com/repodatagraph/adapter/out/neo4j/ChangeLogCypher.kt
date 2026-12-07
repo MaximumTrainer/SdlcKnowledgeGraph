@@ -12,6 +12,9 @@ import org.springframework.stereotype.Component
  *
  * The fragment takes a list of changes - maps of `op`, `targetType`, `targetKey`, `changed`, and for
  * an edge `edgeType`, `edgeFromId` and `edgeToId` - and drops those about a type the log leaves out.
+ * A derived event (#89) also brings its own attribution (`subjectId`, `subjectKind`, `sourceSystem`,
+ * `syncRunId`), which takes the place of the statement's, and the facts it is about (`facts`), set on
+ * the event as they are.
  * If any remain it takes the write lock on the one ChangeFeed node *before* reading its counter, so a
  * concurrent writer waits for this one to commit and then reads the counter this one left: sequences
  * are handed out in commit order, without gaps or repeats. It comes last in its statement, after the
@@ -46,16 +49,17 @@ internal object ChangeLogCypher {
           WITH base, changes, occurredAt
           UNWIND range(0, size(changes) - 1) AS i
           WITH base + i + 1 AS sequence, changes[i] AS c, occurredAt
-          CREATE (:$LABEL {
+          CREATE (event:$LABEL {
             key: toString(sequence), id: '$LABEL:' + toString(sequence), sequence: sequence, occurredAt: occurredAt,
             op: c.op, targetType: c.targetType, targetKey: c.targetKey,
             edgeType: c.edgeType, edgeFromId: c.edgeFromId, edgeToId: c.edgeToId,
             changedProperties: coalesce(c.changed, []),
-            subjectId: ${'$'}cf_subjectId, subjectKind: ${'$'}cf_subjectKind,
-            sourceSystem: ${'$'}cf_sourceSystem, syncRunId: ${'$'}cf_syncRunId,
+            subjectId: coalesce(c.subjectId, ${'$'}cf_subjectId), subjectKind: coalesce(c.subjectKind, ${'$'}cf_subjectKind),
+            sourceSystem: coalesce(c.sourceSystem, ${'$'}cf_sourceSystem), syncRunId: coalesce(c.syncRunId, ${'$'}cf_syncRunId),
             prov_sourceSystem: '$SELF', prov_ingestedAt: occurredAt, prov_validFrom: occurredAt,
             prov_confidence: 1.0, prov_inferred: false
           })
+          SET event += coalesce(c.facts, {})
         }
         """.trimIndent()
 

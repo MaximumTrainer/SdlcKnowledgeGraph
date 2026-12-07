@@ -161,8 +161,11 @@ class Neo4jWorkItemLifecycleIT {
         val live = mine().single { it.op == ChangeOp.WORK_ITEM_LIVE }
         val placed =
             changeLog.after(0, LIMIT).last { it.edge?.type == "TO_ENVIRONMENT" && it.edge?.fromId == deployment.id }
+        val created = changeLog.after(0, LIMIT).first { it.edge == null && it.targetKey == deployment.key }
         assertThat(live.sequence).isGreaterThan(placed.sequence)
-        assertThat(live.derived?.causedBy).isEqualTo(placed.sequence)
+        // The last of the deployment's writes the round had read: the application's own round may
+        // read the log between two of them, and find the graph already holding the second.
+        assertThat(live.derived?.causedBy).isBetween(created.sequence, placed.sequence)
         assertThat(live.derived?.deploymentId).isEqualTo(deployment.id)
         assertThat(live.derived?.environmentTier).isEqualTo("production")
         assertThat(live.subjectId).isEqualTo("dan")

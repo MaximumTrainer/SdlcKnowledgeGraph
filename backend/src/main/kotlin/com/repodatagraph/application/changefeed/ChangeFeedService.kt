@@ -97,7 +97,7 @@ class ChangeFeedService(
                 .flatMap { event ->
                     val edge = event.edge
                     if (edge == null) {
-                        listOf(FilterItem(event.targetId, event.targetType))
+                        listOf(FilterItem(event.targetId, event.targetType)) + derivedItems(event)
                     } else {
                         listOf(FilterItem(edge.fromId, edge.endTypes[0]), FilterItem(edge.toId, edge.endTypes[1]))
                     }
@@ -105,24 +105,52 @@ class ChangeFeedService(
         return policy.filter(FilterRequest(subject, items))
     }
 
+    /**
+     * What else a derived event (#89) reveals, so the policy is asked about it too: the deployment that
+     * caused it, and the work items a failed deployment names.
+     */
+    private fun derivedItems(event: ChangeEvent): List<FilterItem> {
+        val derived = event.derived ?: return emptyList()
+        return listOf(FilterItem(derived.deploymentId, DEPLOYMENT)) + derived.workItems.map { FilterItem(workItemId(it), WORK_ITEM) }
+    }
+
+    /** A node's change when its node is visible; an edge's when both ends are; a work item's event when its deployment is too. */
     private fun visible(
         event: ChangeEvent,
         visibility: FilterResult,
     ): Boolean {
-        val edge = event.edge ?: return visibility.visible(event.targetId)
-        return visibility.visible(edge.fromId) && visibility.visible(edge.toId)
+        val edge = event.edge
+        return when {
+            edge != null -> visibility.visible(edge.fromId) && visibility.visible(edge.toId)
+            event.derived != null -> visibility.visible(event.targetId) && visibility.visible(event.derived.deploymentId)
+            else -> visibility.visible(event.targetId)
+        }
     }
 
+    /** Leaves out the properties, and the work items a failed deployment names, that the reader may not see. */
     private fun redacted(
         event: ChangeEvent,
         visibility: FilterResult,
     ): ChangeEvent {
-        if (event.edge != null) return event
-        val hidden = visibility.redactions(event.targetId)
-        return if (hidden.isEmpty()) event else event.copy(changedProperties = event.changedProperties - hidden.toSet())
+        val derived = event.derived
+        return when {
+            event.edge != null -> event
+            derived != null && derived.workItems.isNotEmpty() -> {
+                val shown = derived.workItems.filter { visibility.visible(workItemId(it)) }
+                if (shown.size == derived.workItems.size) event else event.copy(derived = derived.copy(workItems = shown))
+            }
+            else -> {
+                val hidden = visibility.redactions(event.targetId)
+                if (hidden.isEmpty()) event else event.copy(changedProperties = event.changedProperties - hidden.toSet())
+            }
+        }
     }
+
+    private fun workItemId(uri: String): String = "$WORK_ITEM:$uri"
 
     private companion object {
         const val MIN_BATCH = 100
+        const val DEPLOYMENT = "Deployment"
+        const val WORK_ITEM = "ExternalWorkItem"
     }
 }

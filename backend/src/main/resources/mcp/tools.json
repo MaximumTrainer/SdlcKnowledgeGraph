@@ -681,6 +681,47 @@
             },
             "description": "Only changes to these node types, and to edges touching them"
           },
+          "ops": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "node.created",
+                "node.updated",
+                "node.retired",
+                "node.restored",
+                "node.deleted",
+                "edge.created",
+                "edge.updated",
+                "edge.deleted",
+                "proposal.accepted",
+                "proposal.rejected",
+                "work_item.live",
+                "work_item.regressed",
+                "deployment.failed",
+                "deployment.lineage_unknown",
+                "node.*",
+                "edge.*",
+                "proposal.*",
+                "work_item.*",
+                "deployment.*"
+              ]
+            },
+            "description": "Only these kinds of change, or families of them as family.* - work_item.live, work_item.regressed, deployment.failed and deployment.lineage_unknown are derived when a deployment ends (#89)"
+          },
+          "environmentTiers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "production",
+                "pre_production",
+                "development",
+                "other"
+              ]
+            },
+            "description": "Only derived lifecycle events of deployments to environments of these tiers"
+          },
           "keyPrefix": {
             "type": "string",
             "description": "Only changes to a node, or an edge end, whose key starts with this"

@@ -57,6 +57,10 @@ class ChangeFeedController(
         @RequestParam(required = false) nodeId: String?,
         @Parameter(description = "How many hops of nodeId's neighbourhood, 1 or 2 (default 1)")
         @RequestParam(required = false) depth: Int?,
+        @Parameter(description = "Comma-separated event kinds, such as work_item.live, or families of them, such as work_item.*")
+        @RequestParam(required = false) ops: String?,
+        @Parameter(description = "Comma-separated environment tiers: derived lifecycle events (#89) of deployments to these")
+        @RequestParam(required = false) environmentTiers: String?,
     ): ChangePageResponse {
         val bounded = limit ?: ChangeQuery.DEFAULT_LIMIT
         if (bounded !in
@@ -69,7 +73,7 @@ class ChangeFeedController(
                 cursor = ChangeParameters.cursor(cursor, "cursor"),
                 since = ChangeParameters.since(since),
                 limit = bounded,
-                filters = ChangeParameters.filters(types, edgeTypes, keyPrefix, nodeId, depth),
+                filters = ChangeParameters.filters(types, edgeTypes, keyPrefix, nodeId, depth, ops, environmentTiers),
             )
         return ChangePageResponse.of(feed.page(subjects.current(), query))
     }
@@ -94,16 +98,25 @@ internal object ChangeParameters {
             }
         }
 
+    @Suppress("LongParameterList") // One per filter the feed takes.
     fun filters(
         types: String?,
         edgeTypes: String?,
         keyPrefix: String?,
         nodeId: String?,
         depth: Int?,
+        ops: String? = null,
+        environmentTiers: String? = null,
     ): ChangeFilters {
         val node = nodeId?.takeIf { it.isNotBlank() }
+        val kinds = names(ops)
+        val tiers = names(environmentTiers)
         val problem =
             when {
+                kinds.any { !ChangeFilters.isKnownOp(it) } ->
+                    "ops" to "unknown event kind '${kinds.first { !ChangeFilters.isKnownOp(it) }}'"
+                tiers.any { !ChangeFilters.isKnownTier(it) } ->
+                    "environmentTiers" to "unknown environment tier '${tiers.first { !ChangeFilters.isKnownTier(it) }}'"
                 depth != null && node == null -> "nodeId" to "depth needs a nodeId"
                 depth != null && depth !in 1..MAX_DEPTH -> "depth" to "depth must be 1 or 2"
                 node != null && !isNodeId(node) -> "nodeId" to "nodeId must be a node id, Type:key"
@@ -116,6 +129,8 @@ internal object ChangeParameters {
             keyPrefix = keyPrefix?.takeIf { it.isNotEmpty() },
             nodeId = node,
             depth = depth,
+            ops = kinds,
+            environmentTiers = tiers,
         )
     }
 

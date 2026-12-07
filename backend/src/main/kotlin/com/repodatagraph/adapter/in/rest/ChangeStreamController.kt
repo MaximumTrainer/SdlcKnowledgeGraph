@@ -47,6 +47,8 @@ class ChangeStreamController(
         @RequestParam(required = false) keyPrefix: String?,
         @RequestParam(required = false) nodeId: String?,
         @RequestParam(required = false) depth: Int?,
+        @RequestParam(required = false) ops: String?,
+        @RequestParam(required = false) environmentTiers: String?,
     ): SseEmitter {
         val resumed =
             lastEventId?.takeIf { it.isNotBlank() }?.let {
@@ -56,7 +58,7 @@ class ChangeStreamController(
             ChangeQuery(
                 cursor = ChangeParameters.cursor(resumed, LAST_EVENT_ID) ?: ChangeParameters.cursor(cursor, "cursor"),
                 since = if (resumed == null && cursor == null) ChangeParameters.since(since) else null,
-                filters = ChangeParameters.filters(types, edgeTypes, keyPrefix, nodeId, depth),
+                filters = ChangeParameters.filters(types, edgeTypes, keyPrefix, nodeId, depth, ops, environmentTiers),
             )
         return streams.open(subjects.current(), query)
     }

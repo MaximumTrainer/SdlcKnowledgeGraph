@@ -1108,7 +1108,7 @@ export interface ChangeEvent {
    */
   sourceId?: string
   /**
-   * The sequence of the write that completed the deployment the event was derived from
+   * The sequence of the last write of the deployment that derivation had read when it derived the event
    * @example 41
    */
   causedBy?: number

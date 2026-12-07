@@ -785,7 +785,7 @@ type ChangeEventNode implements GraphNode {
   lineage: String
   """The deployment's identifier in the system that reported it, such as its run URL"""
   sourceId: String
-  """The sequence of the write that completed the deployment the event was derived from"""
+  """The sequence of the last write of the deployment that derivation had read when it derived the event"""
   causedBy: Int
   provenance: Provenance!
 }

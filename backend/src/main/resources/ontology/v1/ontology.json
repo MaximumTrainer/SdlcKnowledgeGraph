@@ -495,7 +495,7 @@
         { "name": "workItems", "type": "string[]", "required": false, "description": "For deployment.failed, the URIs of the work items the deployment would have made live", "examples": [["chorus://task/01JABC"]] },
         { "name": "lineage", "type": "string", "required": false, "description": "Whether the deployment's artifact says which changes it contains", "enum": ["known", "unknown"], "examples": ["known"] },
         { "name": "sourceId", "type": "string", "required": false, "description": "The deployment's identifier in the system that reported it, such as its run URL", "examples": ["https://github.com/acme/payments/actions/runs/7"] },
-        { "name": "causedBy", "type": "int", "required": false, "description": "The sequence of the write that completed the deployment the event was derived from", "examples": [41] }
+        { "name": "causedBy", "type": "int", "required": false, "description": "The sequence of the last write of the deployment that derivation had read when it derived the event", "examples": [41] }
       ],
       "meta": true,
       "displayProperty": "sequence",

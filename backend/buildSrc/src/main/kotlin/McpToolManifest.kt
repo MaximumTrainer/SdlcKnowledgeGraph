@@ -208,6 +208,17 @@ object McpToolManifest {
                 linkedMapOf(
                     "cursor" to linkedMapOf("type" to "integer", "minimum" to 0, "description" to "The sequence to read after; the last page's nextCursor"),
                     "types" to arrayOf(enumOf(types, null), "Only changes to these node types, and to edges touching them"),
+                    "ops" to
+                        arrayOf(
+                            enumOf(CHANGE_OPS + CHANGE_OPS.map { it.substringBefore('.') + ".*" }.distinct(), null),
+                            "Only these kinds of change, or families of them as family.* - work_item.live, work_item.regressed, " +
+                                "deployment.failed and deployment.lineage_unknown are derived when a deployment ends (#89)",
+                        ),
+                    "environmentTiers" to
+                        arrayOf(
+                            enumOf(ENVIRONMENT_TIERS, null),
+                            "Only derived lifecycle events of deployments to environments of these tiers",
+                        ),
                     "keyPrefix" to string("Only changes to a node, or an edge end, whose key starts with this"),
                     "limit" to integer("How many changes to answer, 1 to 1000 (default 100)", 1, 1000),
                 ),
@@ -319,6 +330,28 @@ object McpToolManifest {
         minimum: Int,
         maximum: Int,
     ) = linkedMapOf("type" to "number", "minimum" to minimum, "maximum" to maximum, "description" to description)
+
+    /** The feed's kinds of change, as the backend's ChangeOp names them; a backend test fails if they drift. */
+    private val CHANGE_OPS =
+        listOf(
+            "node.created",
+            "node.updated",
+            "node.retired",
+            "node.restored",
+            "node.deleted",
+            "edge.created",
+            "edge.updated",
+            "edge.deleted",
+            "proposal.accepted",
+            "proposal.rejected",
+            "work_item.live",
+            "work_item.regressed",
+            "deployment.failed",
+            "deployment.lineage_unknown",
+        )
+
+    /** The environment tiers (#87), most critical first; a backend test fails if they drift. */
+    private val ENVIRONMENT_TIERS = listOf("production", "pre_production", "development", "other")
 
     private fun enumOf(
         values: List<String>,
