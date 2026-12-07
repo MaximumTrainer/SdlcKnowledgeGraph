@@ -4,7 +4,9 @@
 
 ## Status
 
-Accepted. Implemented by [#31](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/31) and [#97](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/97).
+Accepted. Implemented by [#31](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/31) and [#97](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/97). The
+`context_pack` tool's answer, two text blocks with the manifest's citations, is
+[ADR-0022](/adr/0022-context-packs-are-rendered-to-a-budget-by-rules) (#79).
 
 ## Context
 

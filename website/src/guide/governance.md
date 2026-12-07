@@ -127,12 +127,15 @@ For a reader with a lower clearance:
 
 - **A node of a type above their clearance is hidden.** Reading it directly is refused
   (`policy: sensitivity`). A list, a node's relationships, or a neighbourhood leaves it out, and a
-  neighbourhood counts what it left out in `truncatedByPolicy`. In GraphQL, `node` reads it as null
-  and `edges` leaves it out.
+  neighbourhood counts what it left out in `truncatedByPolicy`. A context pack leaves it out before
+  it ranks anything, so it uses none of the budget, is never a stub and nothing is reached through
+  it. The pack counts it in its manifest's `excluded.byPolicy`, and refuses an anchor the reader may
+  not see as a read of it is refused ([ADR-0022](/adr/0022-context-packs-are-rendered-to-a-budget-by-rules)).
+  In GraphQL, `node` reads it as null and `edges` leaves it out.
 - **A property above their clearance is taken out** and named in the node's `redacted`, so a
   reader can tell a redacted value from one that was never recorded.
-- **A read that cannot be filtered node by node** (impact, change impact, context packs, lineage,
-  and GraphQL beyond `node` and `edges`) is answered only to a reader cleared for everything the
+- **A read that cannot be filtered node by node** (impact, change impact, lineage, and GraphQL
+  beyond `node` and `edges`) is answered only to a reader cleared for everything the
   registry labels.
 
 Each filtered read that hid or redacted anything is logged as `policy.redacted`. The event names

@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted. Implemented by [#31](../../../issues/31) and [#97](../../../issues/97).
+Accepted. Implemented by [#31](../../../issues/31) and [#97](../../../issues/97). The
+`context_pack` tool's answer, two text blocks with the manifest's citations, is
+[ADR-0022](0022-context-packs-are-rendered-to-a-budget-by-rules.md) (#79).
 
 ## Context
 
