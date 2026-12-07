@@ -117,6 +117,7 @@ Run from source, the API answers on `http://localhost:8080/mcp` too.
 | `context_pack` | The facts around one or more nodes, ranked, cut to a token budget and written as cited Markdown for a prompt ([#79](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/79), [#96](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/96)); see [Context packs](#context-packs) | `POST /api/v1/context-pack` |
 | `watch_changes` | The graph's changes after a cursor, in order, and the cursor to ask from next ([#76](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/76)); see [Following changes](#following-changes) | `GET /api/v1/changes` |
 | `evaluate_policy` | Whether the agent-actions policy allows an action, such as rollback, on the facts given | `POST /api/v1/policy/evaluate` |
+| `propose_fact` | Puts a node or relationship you found in front of a person, with how sure you are, why and where you found it; offered only to `agent-curator` ([#74](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/74)); see [Proposing a fact](#proposing-a-fact) | `POST /api/v1/proposals` |
 | `upsert_<Type>` | Creates a node of the type, or replaces the properties of the one at its key | `POST /api/v1/nodes/{type}`, then `PUT .../by-key` on 409 |
 
 There is one `upsert_<Type>` for every type a person may write. Its `props` schema is the type's
@@ -300,6 +301,44 @@ The loop is to keep one number:
 `GET /api/v1/changes/stream` as Server-Sent Events, which takes the same token and filters
 ([Adapters](/guide/adapters#outbound-the-change-feed)). An agent may not create webhook
 subscriptions.
+
+## Proposing a fact
+
+What an agent infers - a dependency read from a build file, an owner read from a README - is a
+proposal, not a fact, until a person accepts it
+([ADR-0025](/adr/0025-agents-propose-facts-and-people-decide)). An agent holding `agent-curator`
+may not write the graph directly; it calls `propose_fact`:
+
+```json
+{
+  "kind": "edge",
+  "payload": {
+    "type": "DEPENDS_ON",
+    "fromId": "Repository:github.com/acme/payments",
+    "toId": "Repository:github.com/acme/shared-lib",
+    "props": { "kind": "library", "manifest": "build.gradle.kts" }
+  },
+  "confidence": 0.9,
+  "rationale": "declared in build.gradle.kts line 42",
+  "evidence": ["build.gradle.kts:42"]
+}
+```
+
+It is validated as the direct write would be, and refused in the same words: an edge the ontology
+does not allow, a missing required property. `confidence` is below 1: certainty is a person's word.
+The answer is `{proposalId, status}`, `pending` until a curator decides on the review page
+(`/review/proposals`).
+
+When to propose, and when to stop:
+
+- Propose what you found and can point at. Put the file and line, or the link, in `evidence`: the
+  curator checks it.
+- An error starting `duplicate:` means the fact is already waiting (`proposal exists`) or a curator
+  rejected it (`previously rejected`, with their reason). Stop. Proposing it again changes nothing
+  for 90 days.
+- If you have evidence the rejection did not weigh, propose again with `force: true` and that
+  evidence. It reopens the rejection; the same evidence does not.
+- `already asserted` means the graph holds the fact as you would state it. Nothing to do.
 
 ## The agent query API
 

@@ -123,6 +123,9 @@ both halves of that.
 | `sdlc_changefeed_deliveries_total` | `outcome` | Webhook batches posted, `delivered` (a 2xx) or `failed` (anything else, or no answer). |
 | `sdlc_changefeed_deadletters_total` | | Subscriptions given up on: failed too often in a row, or fallen behind the log. Each is also logged as `changefeed.subscription.deadlettered`. |
 | `sdlc_changefeed_derived_total` | `op` | Work item lifecycle events derived from the log and appended to it ([ADR-0024](adr/0024-derived-lifecycle-events-are-published-by-the-graph.md)), by kind: `work_item.live`, `work_item.regressed`, `deployment.failed` or `deployment.lineage_unknown`. A round that appended nothing new, such as a replayed deployment, counts nothing. A derivation that cannot finish is logged as `changefeed.dispatch.failed` with task `derive`; one that fell behind the archive's trim as `changefeed.derivation.skipped`. |
+| `sdlc_proposals_total` | `kind`, `proposed_by_kind`, `outcome` | Proposals made and decided ([ADR-0025](adr/0025-agents-propose-facts-and-people-decide.md)): `pending` for one queued, `duplicate`, `previously_rejected`, `already_asserted` or `invalid` for one refused, `accepted`, `rejected` or `auto_accepted` for a decision. Each is also logged as `proposal.submitted` or `proposal.decided`. |
+| `sdlc_proposals_pending` | | Proposals waiting for a person, counted every `proposals.count-interval` (1 minute). NaN until the first count. |
+| `sdlc_proposals_stale` | | Those of them made more than `proposals.stale-after` (14 days) ago. A rising value is a queue nobody is working through. |
 
 `type` is always a type the ontology declares, because an undeclared one is refused before anything
 is counted, so the label's cardinality is the size of the ontology. A refusal the store is designed

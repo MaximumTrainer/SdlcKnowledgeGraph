@@ -85,11 +85,15 @@ refused.
 | Role | Actions | Cleared for |
 | --- | --- | --- |
 | `viewer` | read, query | internal |
-| `curator` | read, query, create, update, link | internal |
+| `curator` | read, query, create, update, link, propose, review | internal |
 | `operator` | the curator's, and sync | confidential |
 | `admin` | everything | restricted |
 | `agent-reader` | read, query | internal |
-| `agent-curator` | read, query, link | internal |
+| `agent-curator` | read, query, propose | internal |
+
+`propose` is making a proposal (`POST /api/v1/proposals`) and `review` accepting or rejecting one
+([ADR-0025](/adr/0025-agents-propose-facts-and-people-decide)); both need `graph:write`. An
+`agent-curator` states a fact only by proposing it: it may not create, update or link.
 
 The roles are data, not Rego
 ([`policy/sdlc/config/data.json`](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/blob/main/policy/sdlc/config/data.json)).
@@ -222,6 +226,14 @@ requests to an address of its creator's choosing for as long as it lives. An age
 feed as it reads anything else, filtered by the same rules, through `watch_changes`
 ([ADR-0023](/adr/0023-the-change-feed-is-logged-in-the-write-transaction)). The revision that
 added it is `sdlc-authz-1.2.0`.
+
+`agents.review` refuses an agent accepting or rejecting a proposal, whatever its roles and scopes:
+an agent proposes what it found (`propose_fact`), and a person decides
+([ADR-0025](/adr/0025-agents-propose-facts-and-people-decide)). A service holding a role that
+reviews may review, as a user may. Accepting writes the fact as the decider's own word, `manual` at
+full confidence; the proposal and the decision stay in the graph, and the decision is on the change
+feed (`proposal.accepted`, `proposal.rejected`) and in the audit trail. The revision that added
+`propose`, `review` and `agents.review` is `sdlc-authz-1.3.0`.
 
 The change feed itself is filtered event by event as the reader: an event is kept only if the
 reader may read its target node (and both ends, for an edge), so the feed says nothing about a node
