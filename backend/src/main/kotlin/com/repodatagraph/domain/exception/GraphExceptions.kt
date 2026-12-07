@@ -14,6 +14,14 @@ class NodeNotFoundException(
 ) : RuntimeException("node not found: ${missing.joinToString { it.id }}")
 
 /**
+ * Anchors of a context pack (#79) the graph does not hold, or no identifier resolves to, each named
+ * as the caller gave it. Answered as [NodeNotFoundException] is, `404 {error, missing}`.
+ */
+class AnchorsNotFoundException(
+    val missing: List<String>,
+) : RuntimeException("node not found: ${missing.joinToString()}")
+
+/**
  * A node or edge type that the ontology does not declare.
  *
  * Labels and relationship types cannot be parameterised in Cypher, so they are interpolated. This

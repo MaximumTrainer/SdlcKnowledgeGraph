@@ -26,6 +26,7 @@ import com.repodatagraph.domain.port.out.CurrentSubject
 import com.repodatagraph.observability.ContextPackMetrics
 import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -242,6 +243,34 @@ class ContextPackControllerTest {
         assertEquals(90, decoded.path("freshness").path("github").asInt())
         assertEquals("2026-12-07T10:00:00Z", decoded.path("generatedAt").asText())
         assertEquals("a".repeat(64), decoded.path("packHash").asText())
+    }
+
+    private fun headerOf(body: String): com.fasterxml.jackson.databind.JsonNode {
+        val response = contextPack(body).andExpect(status().isOk).andReturn().response
+        return objectMapper.readTree(Base64.getDecoder().decode(response.getHeader("X-Sdlc-Context-Manifest")))
+    }
+
+    @Test
+    fun `a JSON or JSON-LD pack's header leaves the citations to the body`() {
+        whenever(useCase.render(any())).thenReturn(rendered(PackFormat.JSON))
+
+        val decoded = headerOf("""{"anchors":["$payments"],"budget":{"maxTokens":200}}""")
+
+        assertTrue(decoded.path("citations").isMissingNode)
+        assertEquals("a".repeat(64), decoded.path("packHash").asText())
+    }
+
+    @Test
+    fun `a Markdown pack's citations too large for a header are left out, and it says so`() {
+        val many = (1..2000).associate { "n$it" to PackCitation("Repository:github.com/acme/repository-number-$it") }
+        whenever(
+            useCase.render(any()),
+        ).thenReturn(rendered(PackFormat.MARKDOWN).let { it.copy(manifest = it.manifest.copy(citations = many)) })
+
+        val decoded = headerOf("""{"anchors":["$payments"],"budget":{"maxTokens":200},"format":"markdown"}""")
+
+        assertTrue(decoded.path("citations").isMissingNode)
+        assertTrue(decoded.path("citationsOmitted").asBoolean())
     }
 
     @Test

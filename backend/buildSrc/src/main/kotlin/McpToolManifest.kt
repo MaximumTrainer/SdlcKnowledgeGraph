@@ -138,15 +138,55 @@ object McpToolManifest {
             read(
                 "context_pack",
                 "Build a context pack",
-                "A ranked, budgeted subgraph around a node, shaped by a template, with a citation for every node and edge: the " +
-                    "context to reason about a change, an incident or an owner from.",
+                "The nodes around one or more anchors (or a template's walk from startId), ranked by relevance, cut to a budget " +
+                    "of tokens, bytes or nodes and written as compact Markdown for a prompt (or jsonld, or json), every node " +
+                    "cited [n1], [n2]... and every edge [e1], [e2]... Answers the pack, then its manifest as JSON: what was " +
+                    "left out and why, and what each citation id stands for. Quote the ids when you rely on a fact.",
                 linkedMapOf(
+                    "anchors" to
+                        linkedMapOf(
+                            "type" to "array",
+                            "items" to string("A node id, or any identifier resolve_node reads"),
+                            "minItems" to 1,
+                            "maxItems" to 10,
+                            "description" to "The nodes to pack around, 1 to 10; or give startId and template instead",
+                        ),
                     "startId" to nodeId,
-                    "template" to enumOf(templates, "The template that shapes the pack"),
-                    "budget" to integer("The most nodes the pack may hold", 1, 500),
+                    "template" to enumOf(templates, "The template whose walk from startId shapes the pack, instead of anchors"),
+                    "depth" to integer("Hops from each anchor (default 2)", 1, 3),
+                    "direction" to enumOf(DIRECTIONS, "Which way to walk from each anchor (default both)"),
+                    "edgeTypes" to arrayOf(enumOf(edges, null), "Only walk these edge types"),
+                    "nodeTypes" to arrayOf(enumOf(types, null), "Only reach these node types"),
+                    "minConfidence" to number("Leave out a node whose best path is less sure (default 0.5 for anchors)", 0, 1),
+                    "budget" to
+                        linkedMapOf(
+                            "type" to "object",
+                            "properties" to
+                                linkedMapOf(
+                                    "maxTokens" to integer("Estimated tokens of the pack as written", 1, 8000),
+                                    "maxBytes" to integer("UTF-8 bytes of the pack as written", 1, 65536),
+                                    "maxNodes" to integer("Nodes beside the anchors", 1, 500),
+                                ),
+                            "additionalProperties" to false,
+                            "description" to "How much the pack may hold, at least one of these (default maxTokens 2000)",
+                        ),
+                    "format" to enumOf(listOf("markdown", "jsonld", "json"), "How the pack is written (default markdown)"),
+                    "include" to
+                        linkedMapOf(
+                            "type" to "object",
+                            "properties" to
+                                linkedMapOf(
+                                    "provenance" to boolean("Each fact's source and confidence in one line (default true)"),
+                                    "properties" to enumOf(listOf("identity", "summary", "all"), "Which properties (default summary)"),
+                                    "retired" to boolean("Facts that have ended, marked so (default false)"),
+                                    "stubs" to boolean("An edge to each node the budget left out, naming it (default false)"),
+                                ),
+                            "additionalProperties" to false,
+                            "description" to "What each node carries",
+                        ),
+                    "includeImpact" to boolean("Also take in what a change to each anchor reaches (not with asOf)"),
                     "asOf" to dateTime("An instant in the past to build the pack as of (ISO-8601)"),
                 ),
-                listOf("startId", "template"),
             ),
             read(
                 "evaluate_policy",
@@ -249,6 +289,8 @@ object McpToolManifest {
         }
 
     private fun string(description: String) = linkedMapOf("type" to "string", "description" to description)
+
+    private fun boolean(description: String) = linkedMapOf("type" to "boolean", "description" to description)
 
     private fun dateTime(description: String) = linkedMapOf("type" to "string", "format" to "date-time", "description" to description)
 

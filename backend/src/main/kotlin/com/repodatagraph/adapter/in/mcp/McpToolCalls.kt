@@ -2,6 +2,7 @@ package com.repodatagraph.adapter.`in`.mcp
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import java.util.Base64
 
 /**
  * What a tool call came to (#31 FR8, #97 FR-3): the result an agent reads, with the citations it
@@ -18,6 +19,8 @@ data class ToolOutcome(
     val structured: Map<String, Any?>? = null,
     /** The kind of refusal ([McpToolCalls.kindOf]), or `ok`. */
     val outcome: String = if (isError) "error" else "ok",
+    /** Text blocks after [text]: a rendered context pack's manifest, as JSON (#79). */
+    val more: List<String> = emptyList(),
 )
 
 /**
@@ -47,7 +50,8 @@ class McpToolCalls(
             missing != null -> refused("$missing is required")
             tool == DESCRIBE -> describe(caller)
             tool.startsWith(UPSERT) && TYPE.matches(tool.removePrefix(UPSERT)) -> upsert(tool.removePrefix(UPSERT), arguments, caller)
-            request != null -> answer(api.call(request, caller))
+            tool == CONTEXT_PACK && request != null -> pack(api.call(request, caller))
+            request != null -> answer(api.call(request, caller), hint = HINTS[tool])
             else -> refused("no tool named $tool")
         }
     }
@@ -81,11 +85,34 @@ class McpToolCalls(
         return answer(answered ?: created)
     }
 
-    private fun answer(answer: ApiAnswer): ToolOutcome = if (answer.ok) success(answer.body) else failure(answer)
+    private fun answer(
+        answer: ApiAnswer,
+        hint: String? = null,
+    ): ToolOutcome = if (answer.ok) success(answer.body, hint) else failure(answer)
 
-    private fun success(result: JsonNode): ToolOutcome {
-        val structured = linkedMapOf("result" to result, "citations" to Citations.of(result))
+    private fun success(
+        result: JsonNode,
+        hint: String? = null,
+    ): ToolOutcome {
+        val structured = linkedMapOf<String, Any?>("result" to result, "citations" to Citations.of(result))
+        hint?.let { structured["hint"] = it }
         return ToolOutcome(false, objectMapper.writeValueAsString(structured), result, structured)
+    }
+
+    /**
+     * A context pack (#79, FR10): one written for a prompt is answered as it was written, then its
+     * manifest as JSON, the citations being the manifest's; one asked for as JSON as any JSON answer,
+     * the manifest inside it.
+     */
+    private fun pack(answer: ApiAnswer): ToolOutcome {
+        val header = answer.headers[MANIFEST_HEADER]
+        val inline = answer.body.isObject && answer.body.has("manifest")
+        if (!answer.ok || header == null || inline) return answer(answer)
+        val manifest = objectMapper.readTree(Base64.getDecoder().decode(header))
+        val result = objectMapper.createObjectNode().set<JsonNode>("manifest", manifest)
+        val structured = linkedMapOf<String, Any?>("result" to result, "citations" to Citations.of(manifest.path("citations")))
+        val text = if (answer.body.isTextual) answer.body.asText() else objectMapper.writeValueAsString(answer.body)
+        return ToolOutcome(false, text, result, structured, more = listOf(objectMapper.writeValueAsString(manifest)))
     }
 
     private fun failure(answer: ApiAnswer): ToolOutcome {
@@ -109,6 +136,36 @@ class McpToolCalls(
     companion object {
         private const val UPSERT = "upsert_"
         private const val DESCRIBE = "describe_ontology"
+        private const val CONTEXT_PACK = "context_pack"
+        private const val MANIFEST_HEADER = "X-Sdlc-Context-Manifest"
+
+        /** The budget of a pack an agent asks for without one: enough for a prompt's context, well inside the cap. */
+        private const val DEFAULT_PACK_TOKENS = 2000
+
+        /** What `context_pack` passes on to `POST /api/v1/context-pack` as given; `format` is Markdown unless named. */
+        private val PACK_FIELDS =
+            listOf(
+                "startId",
+                "template",
+                "anchors",
+                "depth",
+                "direction",
+                "edgeTypes",
+                "nodeTypes",
+                "minConfidence",
+                "budget",
+                "include",
+                "includeImpact",
+                "asOf",
+            )
+
+        /** What a tool's answer suggests an agent do next. */
+        private val HINTS =
+            mapOf(
+                "find_node" to
+                    "To give a model what it needs about these nodes, call context_pack with their ids as anchors " +
+                    "and a budget in tokens: a cited Markdown pack of them and their neighbours, cut to fit.",
+            )
         private const val INVALID = "invalid"
         private const val CONFLICT = 409
         private val TYPE = Regex("^[A-Z][A-Za-z0-9]*$")
@@ -177,9 +234,15 @@ class McpToolCalls(
                     ),
                 "who_owns" to Read(listOf("nodeId"), get("/api/v1/graph/owners", "nodeId" to "nodeId")),
                 "why_deploy_failed" to Read(listOf("deploymentId"), get("/api/v1/graph/why-failed", "deploymentId" to "deploymentId")),
-                "context_pack" to
-                    Read(listOf("startId", "template")) {
-                        ApiCall("POST", "/api/v1/context-pack", body = it.body("startId", "template", "budget", "asOf"))
+                CONTEXT_PACK to
+                    Read(emptyList()) {
+                        val body =
+                            PACK_FIELDS
+                                .filter { name -> it[name] != null }
+                                .associateWithTo(linkedMapOf<String, Any?>()) { name -> it[name] }
+                        body["format"] = text(it["format"]) ?: "markdown"
+                        body.putIfAbsent("budget", mapOf("maxTokens" to DEFAULT_PACK_TOKENS))
+                        ApiCall("POST", "/api/v1/context-pack", body = body)
                     },
                 "evaluate_policy" to
                     Read(listOf("action")) { ApiCall("POST", "/api/v1/policy/evaluate", body = it.body("action", "facts")) },

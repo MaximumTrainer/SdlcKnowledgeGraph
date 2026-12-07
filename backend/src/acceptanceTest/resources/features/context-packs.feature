@@ -10,7 +10,8 @@ Feature: Context packs an agent can put in a prompt
   above their clearance is taken out before anything is rendered.
 
   Background:
-    Given an agent "copilot" registered by a user and owned by "platform-team"
+    Given a Team "platform-team" exists
+    And an agent "copilot" registered by a user and owned by "platform-team"
     And the agent "copilot" holds the role "agent-reader"
     And the pack graph has Repository "github.com/acme/payments" OWNED_BY Team "payments-team" at confidence 1.0, observed "2026-09-10T00:00:00Z"
     And the pack graph has Repository "github.com/acme/payments" DEPENDS_ON Repository "github.com/acme/shared-lib" as a library at confidence 0.95, inferred

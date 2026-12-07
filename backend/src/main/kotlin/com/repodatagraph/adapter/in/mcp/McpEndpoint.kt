@@ -120,6 +120,7 @@ class McpEndpoint(
             McpSchema.CallToolResult
                 .builder()
                 .addTextContent(outcome.text)
+                .apply { outcome.more.forEach { addTextContent(it) } }
                 .isError(outcome.isError)
         outcome.structured?.let { result.structuredContent(it) }
         return result.build()
@@ -138,8 +139,9 @@ class McpEndpoint(
             and incidents, and the typed edges between them, each with the source that stated it and how sure it is.
             Call describe_ontology first to learn the node types, edge types and templates. Every node has an id of
             the form Type:key (Repository:github.com/acme/payments); resolve_node turns a URL, ARN, git remote or
-            ticket number into one, and find_node searches by name. Every result carries citations: cite the ids,
-            sources and confidences you relied on. A refusal comes back as a tool error in the API's own words:
+            ticket number into one, and find_node searches by name. context_pack writes the nodes around one or more
+            anchors as cited Markdown cut to a token budget, ready for a prompt: quote its [n1] and [e1] ids. Every
+            result carries citations: cite the ids, sources and confidences you relied on. A refusal comes back as a tool error in the API's own words:
             forbidden means the policy or your role refused it, invalid names the fields at fault.
             """.trimIndent().replace("\n", " ")
     }

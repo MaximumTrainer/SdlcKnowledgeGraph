@@ -5,6 +5,7 @@ import com.repodatagraph.adapter.`in`.rest.dto.OntologyResponse
 import com.repodatagraph.adapter.`in`.rest.dto.UnknownFormatResponse
 import com.repodatagraph.adapter.`in`.rest.dto.UnknownTypeResponse
 import com.repodatagraph.domain.model.FreshnessPolicy
+import com.repodatagraph.domain.ontology.OntologyJsonLdContext
 import com.repodatagraph.domain.ontology.OntologyRegistry
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
@@ -45,6 +46,8 @@ class OntologyController(
     private val etag = "\"${response.hashCode().toUInt().toString(radix = 16)}\""
     private val markdown = OntologyMarkdown.render(registry)
     private val markdownEtag = "\"md-${markdown.hashCode().toUInt().toString(radix = 16)}\""
+    private val jsonLd = OntologyJsonLdContext.document(registry)
+    private val jsonLdEtag = "\"ld-${jsonLd.hashCode().toUInt().toString(radix = 16)}\""
 
     @GetMapping
     @Operation(
@@ -80,6 +83,22 @@ class OntologyController(
             else -> ResponseEntity.badRequest().body(UnknownFormatResponse("unknown format", format, SUPPORTED_FORMATS))
         }
 
+    @GetMapping("/context.jsonld")
+    @Operation(
+        summary = "The ontology as a JSON-LD context (#79)",
+        description =
+            "Every node type as a class and every edge type as a link under the vocabulary urn:sdlc: (prefix sdlc), " +
+                "each inverse as its @reverse, so a JSON-LD context pack can be expanded without anything else.",
+        responses = [
+            ApiResponse(
+                responseCode = "200",
+                description = "The JSON-LD context",
+                content = [Content(mediaType = "application/ld+json", schema = Schema(type = "object"))],
+            ),
+        ],
+    )
+    fun jsonLdContext(): ResponseEntity<Any> = cacheable().eTag(jsonLdEtag).contentType(JSON_LD).body(jsonLd)
+
     @GetMapping("/nodes/{type}")
     @Operation(summary = "A single node type")
     fun nodeType(
@@ -100,6 +119,7 @@ class OntologyController(
     private companion object {
         const val CACHE_SECONDS = 300L
         val MARKDOWN: MediaType = MediaType("text", "markdown", Charsets.UTF_8)
+        val JSON_LD: MediaType = MediaType("application", "ld+json")
         val SUPPORTED_FORMATS = listOf("json", "markdown")
     }
 }

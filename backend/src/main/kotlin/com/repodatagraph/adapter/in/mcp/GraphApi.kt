@@ -13,10 +13,14 @@ data class ApiCall(
     val body: Any? = null,
 )
 
-/** The API's answer to an [ApiCall]: its status and its JSON body, as the API wrote them. */
+/**
+ * The API's answer to an [ApiCall]: its status and its body, as the API wrote them, JSON parsed and
+ * anything else (a Markdown context pack, #79) as text, and its headers, the first value of each.
+ */
 data class ApiAnswer(
     val status: Int,
     val body: JsonNode,
+    val headers: Map<String, String> = emptyMap(),
 ) {
     val ok: Boolean get() = status in SUCCESS
 
