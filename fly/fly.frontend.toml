@@ -1,7 +1,7 @@
 # The web interface for the dogfood instance (#47), and its only public address: https://<app>.fly.dev
 #
-# nginx serves the single-page application and proxies /api/ to the backend's private flycast
-# address. The app name is a default; the workflow passes --app from FLY_APP_PREFIX, and BACKEND_URL
+# nginx serves the single-page application and proxies /api/, /mcp and /graphql/agent to the
+# backend's private flycast address. The app name is a default; the workflow passes --app from FLY_APP_PREFIX, and BACKEND_URL
 # with it.
 app = "sdlc-graph"
 primary_region = "lhr"
