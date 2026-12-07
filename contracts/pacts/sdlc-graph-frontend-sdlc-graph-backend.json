@@ -2618,6 +2618,144 @@
       }
     },
     {
+      "description": "a request for the status of a work item that does not exist",
+      "providerStates": [
+        {
+          "name": "no work items exist"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/work-items/status",
+        "query": {
+          "uri": [
+            "chorus://task/nothing"
+          ]
+        }
+      },
+      "response": {
+        "body": {
+          "error": "node not found",
+          "missing": [
+            "ExternalWorkItem:chorus://task/nothing"
+          ]
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "status": 404
+      }
+    },
+    {
+      "description": "a request for the status of chorus://task/01JABC",
+      "providerStates": [
+        {
+          "name": "work item chorus://task/01JABC is live in production"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/work-items/status",
+        "query": {
+          "uri": [
+            "chorus://task/01JABC"
+          ]
+        }
+      },
+      "response": {
+        "body": {
+          "environments": [
+            {
+              "changes": [
+                "a1b2c3"
+              ],
+              "deployedAt": "2026-09-13T11:00:00Z",
+              "deploymentId": "Deployment:acme/payments:1.4.0#production#1789297200",
+              "environment": {
+                "id": "Environment:production",
+                "key": "production",
+                "tier": "other"
+              },
+              "state": "live"
+            }
+          ],
+          "workItem": {
+            "id": "ExternalWorkItem:chorus://task/01JABC",
+            "system": "chorus",
+            "uri": "chorus://task/01JABC"
+          }
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$.environments": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.environments[*].changes": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.environments[*].deployedAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+                }
+              ]
+            },
+            "$.environments[*].deploymentId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.environments[*].environment.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.environments[*].environment.tier": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.environments[*].state": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^(live|regressed|never_deployed|unknown)$"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
       "description": "a request for the work items of a deployment with no change lineage",
       "providerStates": [
         {
