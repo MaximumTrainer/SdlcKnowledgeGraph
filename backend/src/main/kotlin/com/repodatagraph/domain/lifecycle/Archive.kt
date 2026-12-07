@@ -74,6 +74,8 @@ data class ArchiveResult(
     val purged: ArchiveCounts? = null,
     val file: String? = null,
     val syncRunId: String? = null,
+    /** Change events the purge trimmed from the change log (#76, FR10); null unless it purged. */
+    val changeEventsTrimmed: Long? = null,
 )
 
 /** The archive as the status page shows it: whether it is on, how it runs, and what it would take now. */

@@ -3,6 +3,7 @@ package com.repodatagraph.adapter.out.neo4j
 import com.repodatagraph.domain.exception.NodeNotFoundException
 import com.repodatagraph.domain.lifecycle.RetiredReason
 import com.repodatagraph.domain.lifecycle.VersioningPolicy
+import com.repodatagraph.domain.model.ChangeOp
 import com.repodatagraph.domain.model.Direction
 import com.repodatagraph.domain.model.GraphEdge
 import com.repodatagraph.domain.model.GraphNode
@@ -34,6 +35,7 @@ class Neo4jGraphStore(
     private val neo4jClient: Neo4jClient,
     private val cypher: CypherBuilder,
     private val versioning: VersioningPolicy,
+    private val attribution: ChangeAttribution,
 ) : GraphStore {
     /**
      * One statement, so a version is cut from exactly the values this write replaces (#33, FR1). A
@@ -63,8 +65,8 @@ class Neo4jGraphStore(
                      [k IN keys(${'$'}domain) WHERE (before[k] IS NULL) <> (${'$'}domain[k] IS NULL) OR before[k] <> ${'$'}domain[k]] AS changed
                 WITH n, before, began, wasCurrent, endedAt, propsFrom, existed,
                      existed AND NOT wasCurrent AND writesCurrent AS resurrected,
-                     CASE WHEN wasCurrent THEN ${'$'}at ELSE endedAt END AS cutAt, changed
-                WITH n, before, began, wasCurrent, propsFrom, existed, resurrected, cutAt,
+                     CASE WHEN wasCurrent THEN ${'$'}at ELSE endedAt END AS cutAt, changed, writesCurrent
+                WITH n, before, began, wasCurrent, propsFrom, existed, resurrected, cutAt, changed, writesCurrent,
                      ${'$'}versioned AND existed AND ((wasCurrent AND size(changed) > 0) OR resurrected)
                        AND cutAt > propsFrom AS cut
                 FOREACH (_ IN CASE WHEN cut THEN [1] ELSE [] END |
@@ -84,37 +86,49 @@ class Neo4jGraphStore(
                     n.prov_retiredReason = CASE WHEN ${'$'}props.prov_validTo IS NULL THEN null
                                                 WHEN wasCurrent THEN '${RetiredReason.MANUAL.wireName}'
                                                 ELSE n.prov_retiredReason END
-                WITH n, cut
+                WITH n, cut, existed, wasCurrent, resurrected, changed, writesCurrent
                 CALL (n, cut) {
                   WITH n WHERE cut
                   MATCH (v:${NodeVersions.LABEL} { versionOf: n.id })
                   WITH v ORDER BY v.since DESC SKIP ${'$'}maxVersions
                   DETACH DELETE v
                 }
+                WITH n, existed, changed,
+                     CASE WHEN NOT existed THEN '${ChangeOp.NODE_CREATED.wireName}'
+                          WHEN resurrected THEN '${ChangeOp.NODE_RESTORED.wireName}'
+                          WHEN wasCurrent AND NOT writesCurrent THEN '${ChangeOp.NODE_RETIRED.wireName}'
+                          WHEN size(changed) > 0 THEN '${ChangeOp.NODE_UPDATED.wireName}' END AS op
+                ${ChangeLogCypher.emit("n, existed, changed, op", NODE_UPSERT_CHANGES)}
                 """.trimIndent(),
-            ).bindAll(
-                mapOf(
-                    "key" to node.key.key,
-                    "id" to node.id,
-                    "props" to properties,
-                    "domain" to domain,
-                    "at" to ProvenanceMapper.storable(node.provenance.ingestedAt),
-                    "versioned" to versioning.isVersioned(node.type),
-                    "maxVersions" to versioning.maxVersions.toLong(),
-                ),
-            ).run()
+            ).bindAll(upsertParameters(node, properties, domain))
+            .run()
 
         return node
     }
+
+    private fun upsertParameters(
+        node: GraphNode,
+        properties: Map<String, Any?>,
+        domain: Map<String, Any?>,
+    ): Map<String, Any?> =
+        mapOf(
+            "key" to node.key.key,
+            "id" to node.id,
+            "type" to node.type,
+            "props" to properties,
+            "domain" to domain,
+            "at" to ProvenanceMapper.storable(node.provenance.ingestedAt),
+            "versioned" to versioning.isVersioned(node.type),
+            "maxVersions" to versioning.maxVersions.toLong(),
+        ) + attribution.of(node.provenance)
 
     override fun upsertEdge(edge: GraphEdge): GraphEdge {
         cypher.requireEdgeAllowed(edge.type, edge.from.type, edge.to.type)
         val relationship = cypher.edgeType(edge.type)
         val fromLabel = cypher.nodeLabel(edge.from.type)
         val toLabel = cypher.nodeLabel(edge.to.type)
-        val properties =
-            storable(cypher.declaredEdgeProperties(edge.type, edge.props)) +
-                ProvenanceMapper.toProperties(edge.provenance)
+        val edgeDomain = storable(cypher.declaredEdgeProperties(edge.type, edge.props))
+        val properties = edgeDomain + ProvenanceMapper.toProperties(edge.provenance)
 
         val written =
             neo4jClient
@@ -128,14 +142,28 @@ class Neo4jGraphStore(
                     CALL (a, b) {
                       WITH a, b WHERE a <> b
                       MERGE (a)-[r:$relationship]->(b)
-                      WITH r, ${ValidityCypher.began("r")}
+                      WITH a, b, r, r { .* } AS before, ${ValidityCypher.began("r")}
                       SET r += ${'$'}props
                       ${ValidityCypher.keepBegan("r")}
+                      WITH a, b, wasCurrent, size(keys(before)) > 0 AS existed,
+                           [k IN keys(${'$'}domain) WHERE (before[k] IS NULL) <> (${'$'}domain[k] IS NULL) OR before[k] <> ${'$'}domain[k]] AS changed
+                      WITH a, b, changed,
+                           CASE WHEN NOT existed THEN '${ChangeOp.EDGE_CREATED.wireName}'
+                                WHEN size(changed) > 0 OR wasCurrent <> (${'$'}props.prov_validTo IS NULL)
+                                  THEN '${ChangeOp.EDGE_UPDATED.wireName}' END AS op
+                      ${ChangeLogCypher.emit("a, b, changed, op", EDGE_UPSERT_CHANGES)}
                     }
                     RETURN count(*) AS written
                     """.trimIndent(),
-                ).bindAll(mapOf("fromKey" to edge.from.key, "toKey" to edge.to.key, "props" to properties))
-                .fetchAs(Long::class.javaObjectType)
+                ).bindAll(
+                    mapOf(
+                        "fromKey" to edge.from.key,
+                        "toKey" to edge.to.key,
+                        "edgeType" to edge.type,
+                        "props" to properties,
+                        "domain" to edgeDomain,
+                    ) + attribution.of(edge.provenance),
+                ).fetchAs(Long::class.javaObjectType)
                 .one()
                 .orElse(0L)
 
@@ -227,8 +255,9 @@ class Neo4jGraphStore(
     ): GraphNode {
         require(from.type == node.type) { "a rename keeps the node's type: ${from.type} is not ${node.type}" }
         val label = cypher.nodeLabel(node.type)
+        val domain = storable(cypher.declaredProperties(node.type, node.props))
         val properties =
-            storable(cypher.declaredProperties(node.type, node.props)) +
+            domain +
                 ProvenanceMapper.toProperties(node.provenance) +
                 (ProvenanceMapper.PREVIOUS_KEYS to node.provenance.previousKeys)
 
@@ -236,17 +265,27 @@ class Neo4jGraphStore(
             .query(
                 """
                 MATCH (n:$label { key: ${'$'}from })
-                WITH n, n.id AS previousId
+                WITH n, n.id AS previousId, n { .* } AS before
                 SET n += ${'$'}props, n.key = ${'$'}key, n.id = ${'$'}id
-                WITH n, previousId
+                WITH n, previousId, before
                 CALL (n, previousId) {
                   MATCH (v:${NodeVersions.LABEL} { versionOf: previousId })
                   SET v.versionOf = n.id
                 }
+                WITH n, ['key'] + [k IN keys(${'$'}domain) WHERE (before[k] IS NULL) <> (${'$'}domain[k] IS NULL) OR before[k] <> ${'$'}domain[k]] AS changed
+                ${ChangeLogCypher.emit("n, changed", RENAME_CHANGES)}
                 RETURN n { .* } AS n
                 """.trimIndent(),
-            ).bindAll(mapOf("from" to from.key, "key" to node.key.key, "id" to node.id, "props" to properties))
-            .fetch()
+            ).bindAll(
+                mapOf(
+                    "from" to from.key,
+                    "key" to node.key.key,
+                    "id" to node.id,
+                    "type" to node.type,
+                    "props" to properties,
+                    "domain" to domain,
+                ) + attribution.of(node.provenance),
+            ).fetch()
             .one()
             .map { GraphRowMapper.toNode(node.type, it["n"]) }
             .orElseThrow { NodeNotFoundException(listOf(from)) }
@@ -318,11 +357,19 @@ class Neo4jGraphStore(
                       MATCH (v:${NodeVersions.LABEL} { versionOf: n.id })
                       DETACH DELETE v
                     }
-                    WITH n, count(n) AS found
+                    WITH n, n.key AS deletedKey,
+                         [(n)-[r]-() | ${ChangeLogCypher.edgeChange(
+                        "'${ChangeOp.EDGE_DELETED.wireName}'",
+                        "type(r)",
+                        "startNode(r)",
+                        "endNode(r)",
+                    )}] AS edges
                     DETACH DELETE n
-                    RETURN found
+                    WITH deletedKey, edges
+                    ${ChangeLogCypher.emit("deletedKey, edges", NODE_DELETE_CHANGES)}
+                    RETURN count(*) AS found
                     """.trimIndent(),
-                ).bindAll(mapOf("key" to key.key))
+                ).bindAll(mapOf("key" to key.key, "type" to key.type) + attribution.of(null))
                 .fetchAs(Long::class.javaObjectType)
                 .one()
                 .orElse(0L)
@@ -344,11 +391,12 @@ class Neo4jGraphStore(
                 .query(
                     """
                     MATCH (a:$fromLabel { key: ${'$'}fromKey })-[r:$relationship]->(b:$toLabel { key: ${'$'}toKey })
-                    WITH r, count(r) AS found
                     DELETE r
-                    RETURN found
+                    WITH a, b
+                    ${ChangeLogCypher.emit("a, b", EDGE_DELETE_CHANGES)}
+                    RETURN count(*) AS found
                     """.trimIndent(),
-                ).bindAll(mapOf("fromKey" to from.key, "toKey" to to.key))
+                ).bindAll(mapOf("fromKey" to from.key, "toKey" to to.key, "edgeType" to type) + attribution.of(null))
                 .fetchAs(Long::class.javaObjectType)
                 .one()
                 .orElse(0L)
@@ -561,6 +609,30 @@ class Neo4jGraphStore(
         from: NodeKey,
         to: NodeKey,
     ): List<NodeKey> = listOf(from, to).filter { findNode(it) == null }
+
+    private companion object {
+        /** A node write's change: created naming the values it was given, otherwise naming those that changed. */
+        val NODE_UPSERT_CHANGES =
+            "CASE WHEN op IS NULL THEN [] ELSE [" +
+                ChangeLogCypher.nodeChange(
+                    "op",
+                    "\$type",
+                    "n.key",
+                    "CASE WHEN existed THEN changed ELSE [k IN keys(\$domain) WHERE \$domain[k] IS NOT NULL] END",
+                ) + "] END"
+
+        val EDGE_UPSERT_CHANGES =
+            "CASE WHEN op IS NULL THEN [] ELSE [" + ChangeLogCypher.edgeChange("op", "\$edgeType", "a", "b", "changed") + "] END"
+
+        /** A rename: the key changed, and any value with it. */
+        val RENAME_CHANGES = "[" + ChangeLogCypher.nodeChange("'${ChangeOp.NODE_UPDATED.wireName}'", "\$type", "n.key", "changed") + "]"
+
+        val EDGE_DELETE_CHANGES = "[" + ChangeLogCypher.edgeChange("'${ChangeOp.EDGE_DELETED.wireName}'", "\$edgeType", "a", "b") + "]"
+
+        /** A node's deletion: each of its relationships, then the node. */
+        val NODE_DELETE_CHANGES =
+            "edges + [" + ChangeLogCypher.nodeChange("'${ChangeOp.NODE_DELETED.wireName}'", "\$type", "deletedKey") + "]"
+    }
 }
 
 /**

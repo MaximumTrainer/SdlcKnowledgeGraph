@@ -232,11 +232,19 @@ class NodeService(
      */
     private fun writable(type: String): NodeTypeDef {
         val nodeType = declared(type)
-        if (type == ServicePrincipal.NODE_TYPE) throw ManagedNodeTypeException(type, ServicePrincipal.API_PATH)
-        // The lifecycle's own records (#33): a version is cut by the store as it replaces values, and a
-        // migration is recorded by the migrator as it runs one. Writing either by hand would be a
-        // history nothing happened in.
-        if (type in LIFECYCLE_MANAGED) throw ManagedNodeTypeException(type, LIFECYCLE_API_PATH)
+        val managedBy =
+            when (type) {
+                ServicePrincipal.NODE_TYPE -> ServicePrincipal.API_PATH
+                // The lifecycle's own records (#33): a version is cut by the store as it replaces
+                // values, and a migration is recorded by the migrator as it runs one. Writing either
+                // by hand would be a history nothing happened in.
+                in LIFECYCLE_MANAGED -> LIFECYCLE_API_PATH
+                // The change feed's own records (#76): an event is written by the store with the
+                // change it records, and a subscription through its own API, which checks where it
+                // points.
+                else -> CHANGE_FEED_MANAGED[type]
+            }
+        if (managedBy != null) throw ManagedNodeTypeException(type, managedBy)
         return nodeType
     }
 
@@ -280,11 +288,14 @@ class NodeService(
         keyOrId: String,
     ): NodeKey = NodeKey(type, keyOrId.removePrefix("$type:"))
 
-    private companion object {
+    companion object {
         /** Where a refused validTo is reported, as the request body names it. */
-        const val VALID_TO = "provenance.validTo"
+        private const val VALID_TO = "provenance.validTo"
 
-        val LIFECYCLE_MANAGED = setOf("NodeVersion", "OntologyMigration")
-        const val LIFECYCLE_API_PATH = "/api/v1/lifecycle"
+        private val LIFECYCLE_MANAGED = setOf("NodeVersion", "OntologyMigration")
+        private const val LIFECYCLE_API_PATH = "/api/v1/lifecycle"
+
+        /** The change feed's types, and the API each is written through (#76). */
+        val CHANGE_FEED_MANAGED = mapOf("ChangeEvent" to "/api/v1/changes", "Subscription" to "/api/v1/subscriptions")
     }
 }

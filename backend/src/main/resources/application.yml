@@ -159,6 +159,26 @@ contextpack:
   candidate-limit: ${CONTEXTPACK_CANDIDATE_LIMIT:5000}
   tokenizer: ${CONTEXTPACK_TOKENIZER:heuristic}
 
+# The graph's change feed (#76, docs/adr/0023-change-feed.md): every write logged in its own
+# transaction, read as GET /api/v1/changes, followed as GET /api/v1/changes/stream, or delivered to
+# webhooks subscribed at /api/v1/subscriptions. Events older than the retention are trimmed when the
+# archive purges (lifecycle.archive). A webhook may reach only a public https address unless
+# CHANGEFEED_ALLOW_PRIVATE_TARGETS or CHANGEFEED_ALLOW_INSECURE_TARGETS says otherwise; a batch that
+# fails is retried on the backoff schedule and the subscription dead-lettered after max-attempts.
+changefeed:
+  retention: ${CHANGEFEED_RETENTION:P30D}
+  exclude-types: [SyncRun, AuditEvent, EvalRun, ChangeEvent, Subscription, NodeVersion, OntologyMigration, ConnectorState]
+  batch-size: ${CHANGEFEED_BATCH_SIZE:50}
+  max-attempts: ${CHANGEFEED_MAX_ATTEMPTS:8}
+  backoff: [PT5S, PT30S, PT2M, PT10M, PT1H]
+  heartbeat: ${CHANGEFEED_HEARTBEAT:PT15S}
+  max-stream-duration: ${CHANGEFEED_MAX_STREAM_DURATION:PT1H}
+  max-lag: ${CHANGEFEED_MAX_LAG:10000}
+  allow-private-targets: ${CHANGEFEED_ALLOW_PRIVATE_TARGETS:false}
+  allow-insecure-targets: ${CHANGEFEED_ALLOW_INSECURE_TARGETS:false}
+  dispatch-interval: ${CHANGEFEED_DISPATCH_INTERVAL:PT5S}
+  poll-interval: ${CHANGEFEED_POLL_INTERVAL:PT1S}
+
 sdlc:
   read-only: ${SDLC_READ_ONLY:false}
   # Who the API trusts to say who a caller is (#114, #118, docs/AUTH.md). With AUTH_ISSUER_URI, every

@@ -198,6 +198,20 @@ object McpToolManifest {
                 ),
                 listOf("action"),
             ),
+            read(
+                "watch_changes",
+                "Watch the graph's changes",
+                "A page of the graph's change log (#76): each change after the cursor, in order - what changed and how, the " +
+                    "names of the properties that changed (never their values) and who changed it - and the cursor to ask " +
+                    "from next. Keep the cursor and call again to follow the graph; with no cursor, the latest changes. A " +
+                    "cursor older than the log is an error naming where to resync from.",
+                linkedMapOf(
+                    "cursor" to linkedMapOf("type" to "integer", "minimum" to 0, "description" to "The sequence to read after; the last page's nextCursor"),
+                    "types" to arrayOf(enumOf(types, null), "Only changes to these node types, and to edges touching them"),
+                    "keyPrefix" to string("Only changes to a node, or an edge end, whose key starts with this"),
+                    "limit" to integer("How many changes to answer, 1 to 1000 (default 100)", 1, 1000),
+                ),
+            ),
         )
     }
 

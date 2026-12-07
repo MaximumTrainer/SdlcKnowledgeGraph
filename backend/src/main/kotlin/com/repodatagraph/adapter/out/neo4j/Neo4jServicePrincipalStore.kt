@@ -1,5 +1,6 @@
 package com.repodatagraph.adapter.out.neo4j
 
+import com.repodatagraph.domain.model.ChangeOp
 import com.repodatagraph.domain.model.GraphNode
 import com.repodatagraph.domain.model.NodeKey
 import com.repodatagraph.domain.model.PrincipalType
@@ -26,6 +27,7 @@ import org.springframework.stereotype.Repository
 @Repository
 class Neo4jServicePrincipalStore(
     private val neo4jClient: Neo4jClient,
+    private val attribution: ChangeAttribution,
 ) : ServicePrincipalStore {
     override fun find(name: String): ServicePrincipal? =
         neo4jClient
@@ -46,22 +48,37 @@ class Neo4jServicePrincipalStore(
 
     override fun save(principal: ServicePrincipal): ServicePrincipal {
         val key = NodeKey(LABEL, principal.name)
-        val properties =
+        val domain =
             mapOf(
                 "name" to principal.name,
                 "ownedBy" to principal.ownedBy,
                 "description" to principal.description,
                 "kind" to principal.kind.wireName,
-            ) + ProvenanceMapper.toProperties(provenanceOf(principal))
-        // SET n += with a null value removes the property, which is what clears an old validTo.
+            )
+        val provenance = provenanceOf(principal)
+        val properties = domain + ProvenanceMapper.toProperties(provenance)
+        // SET n += with a null value removes the property, which is what clears an old validTo. The
+        // registration's change is logged with it (#76): registered, changed, deregistered or
+        // registered again.
         neo4jClient
             .query(
                 """
                 MERGE (n:$LABEL { key: ${'$'}key })
+                WITH n, n { .* } AS before
                 SET n += ${'$'}props, n.id = ${'$'}id
+                WITH n, size(keys(before)) > 1 AS existed, before.prov_validTo IS NULL AS wasCurrent,
+                     ${'$'}props.prov_validTo IS NULL AS writesCurrent,
+                     [k IN keys(${'$'}domain) WHERE (before[k] IS NULL) <> (${'$'}domain[k] IS NULL) OR before[k] <> ${'$'}domain[k]] AS changed
+                WITH n, existed, changed,
+                     CASE WHEN NOT existed THEN '${ChangeOp.NODE_CREATED.wireName}'
+                          WHEN wasCurrent AND NOT writesCurrent THEN '${ChangeOp.NODE_RETIRED.wireName}'
+                          WHEN NOT wasCurrent AND writesCurrent THEN '${ChangeOp.NODE_RESTORED.wireName}'
+                          WHEN size(changed) > 0 THEN '${ChangeOp.NODE_UPDATED.wireName}' END AS op
+                ${ChangeLogCypher.emit("n, existed, changed, op", CHANGES)}
                 """.trimIndent(),
-            ).bindAll(mapOf("key" to key.key, "id" to key.id, "props" to properties))
-            .run()
+            ).bindAll(
+                mapOf("key" to key.key, "id" to key.id, "props" to properties, "domain" to domain) + attribution.of(provenance),
+            ).run()
         return principal
     }
 
@@ -89,5 +106,14 @@ class Neo4jServicePrincipalStore(
 
     private companion object {
         const val LABEL = ServicePrincipal.NODE_TYPE
+
+        val CHANGES =
+            "CASE WHEN op IS NULL THEN [] ELSE [" +
+                ChangeLogCypher.nodeChange(
+                    "op",
+                    "'$LABEL'",
+                    "n.key",
+                    "CASE WHEN existed THEN changed ELSE [k IN keys(\$domain) WHERE \$domain[k] IS NOT NULL] END",
+                ) + "] END"
     }
 }

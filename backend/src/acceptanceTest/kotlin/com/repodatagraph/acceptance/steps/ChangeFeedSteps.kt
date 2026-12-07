@@ -343,12 +343,12 @@ class ChangeFeedSteps(
 
     @Then("the subscription's lastDeliveredSequence equals the event's sequence")
     fun theLastDeliveredSequenceIsTheEvents() {
-        await().atMost(DELIVERY).until { own().path("lastDeliveredSequence").asLong() == deliveredSequence }
+        await().pollInSameThread().atMost(DELIVERY).until { own().path("lastDeliveredSequence").asLong() == deliveredSequence }
     }
 
     @Then("the subscription is eventually disabled with deadLetteredAt set after {int} attempts")
     fun theSubscriptionIsDeadLettered(attempts: Int) {
-        await().atMost(DELIVERY).until { own().path("deadLetteredAt").isTextual }
+        await().pollInSameThread().atMost(DELIVERY).until { own().path("deadLetteredAt").isTextual }
         val dead = own()
         assertEquals(false, dead.path("enabled").asBoolean(), dead.toString())
         assertEquals(attempts, deliveries().count { it.path("status").asText() == "failed" })

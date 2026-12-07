@@ -1,6 +1,7 @@
 package com.repodatagraph.adapter.`in`.security
 
 import com.repodatagraph.domain.model.ServicePrincipal
+import com.repodatagraph.domain.model.Subscription
 import com.repodatagraph.domain.policy.AuthzAction
 import com.repodatagraph.domain.policy.AuthzResource
 import com.repodatagraph.domain.policy.ResourceKind
@@ -126,6 +127,9 @@ object RouteAuthz {
             path.startsWith(NODES) -> nodeResource(path.removePrefix(NODES), read, parameter)
             under(path, ServicePrincipal.API_PATH) ->
                 AuthzResource(ResourceKind.NODE, type = ServicePrincipal.NODE_TYPE, filtered = true)
+            // A subscription is decided as its type, so the rules about who may manage one can name it,
+            // and answered only to its owner or an administrator (#76, FR5).
+            under(path, SUBSCRIPTIONS) -> subscriptionResource(path, read)
             path == EDGES -> if (read) AuthzResource(ResourceKind.ENDPOINT, filtered = true) else AuthzResource(ResourceKind.EDGE)
             // Each tool call on /mcp is a request of its own, decided and filtered as that request (ADR-0021).
             path in FILTERED_ENDPOINTS -> AuthzResource(ResourceKind.ENDPOINT, filtered = true)
@@ -174,6 +178,14 @@ object RouteAuthz {
         return AuthzResource(ResourceKind.NODE, type = type.ifBlank { null }, key = key?.ifBlank { null }, filtered = read)
     }
 
+    private fun subscriptionResource(
+        path: String,
+        read: Boolean,
+    ): AuthzResource {
+        val id = path.removePrefix(SUBSCRIPTIONS).removePrefix("/").substringBefore('/')
+        return AuthzResource(ResourceKind.NODE, type = Subscription.NODE_TYPE, key = id.ifBlank { null }, filtered = read)
+    }
+
     private fun unlabelled(path: String): Boolean =
         path == LIFECYCLE_STATUS || UNLABELLED_READS.any { path == it || path.startsWith("$it/") }
 
@@ -201,5 +213,10 @@ object RouteAuthz {
     private const val AGENT_GRAPHQL = "/graphql/agent"
     private const val MCP = "/mcp"
     private const val CONTEXT_PACK = "/api/v1/context-pack"
-    private val FILTERED_ENDPOINTS = setOf(NEIGHBOURHOOD, MCP, CONTEXT_PACK)
+    private const val SUBSCRIPTIONS = "/api/v1/subscriptions"
+
+    /** A page or a stream of the change feed passes every event through the policy's filter (#76, FR3). */
+    private const val CHANGES = "/api/v1/changes"
+    private const val CHANGE_STREAM = "/api/v1/changes/stream"
+    private val FILTERED_ENDPOINTS = setOf(NEIGHBOURHOOD, MCP, CONTEXT_PACK, CHANGES, CHANGE_STREAM)
 }

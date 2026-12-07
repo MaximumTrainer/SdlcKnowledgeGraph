@@ -9,6 +9,8 @@ thing interactively at `/swagger-ui.html`.
 | Method | Path | Summary | Responses |
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/agent/queries` | List the persisted GraphQL queries an agent may run, with their ids and variables | 200 |
+| `GET` | `/api/v1/changes` | A page of the graph's changes after a cursor | 200 |
+| `GET` | `/api/v1/changes/stream` | Follow the graph's changes as Server-Sent Events | 200 |
 | `GET` | `/api/v1/connectors` | List every connector, with its state, last run and freshness | 200 |
 | `GET` | `/api/v1/connectors/{name}` | One connector, its descriptor and what the graph remembers about it | 200 |
 | `GET` | `/api/v1/connectors/{name}/health` | Whether the source system is reachable now | 200 |
@@ -83,6 +85,10 @@ thing interactively at `/swagger-ui.html`.
 | `GET` | `/api/v1/service-principals` | List every registration, deregistered ones with their validTo | 200 |
 | `POST` | `/api/v1/service-principals` | Register an identity provider client as a service principal owned by a team (users only) | 200 |
 | `DELETE` | `/api/v1/service-principals/{name}` | Deregister a service principal: sets its validTo and keeps the record (users only) | 200 |
+| `GET` | `/api/v1/subscriptions` | The caller's subscriptions; an administrator's are everyone's | 200 |
+| `POST` | `/api/v1/subscriptions` | Subscribe a webhook to the change feed | 200 |
+| `DELETE` | `/api/v1/subscriptions/{id}` | Remove a subscription | 200 |
+| `GET` | `/api/v1/subscriptions/{id}/deliveries` | A subscription's recent delivery attempts, newest first | 200 |
 | `GET` | `/api/v1/sync-runs` | List sync runs, newest first, filtered by connector, status and start time | 200 |
 | `GET` | `/api/v1/sync-runs/{id}` | One sync run in full, with its whole error and details | 200 |
 | `POST` | `/api/v1/webhooks/{name}` | Accept a signed webhook from a source system | 200 |

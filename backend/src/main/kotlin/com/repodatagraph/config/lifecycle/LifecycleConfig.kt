@@ -3,6 +3,7 @@ package com.repodatagraph.config.lifecycle
 import com.repodatagraph.adapter.out.archive.FilesystemArchiveWriter
 import com.repodatagraph.adapter.out.neo4j.SCHEMA_INITIALIZER_ORDER
 import com.repodatagraph.adapter.out.ontology.ClasspathMigrationSource
+import com.repodatagraph.application.changefeed.ChangeLogRetention
 import com.repodatagraph.application.connector.SyncRunRecorder
 import com.repodatagraph.application.lifecycle.ArchiveService
 import com.repodatagraph.application.lifecycle.OntologyMigrator
@@ -51,9 +52,10 @@ class LifecycleConfig(
         store: ArchiveStore,
         runs: SyncRunRecorder,
         clock: Clock,
+        changeLog: ChangeLogRetention,
     ): ArchiveService {
         val settings = properties.archive.settings()
-        return ArchiveService(settings, store, FilesystemArchiveWriter(settings.directory), runs, clock)
+        return ArchiveService(settings, store, FilesystemArchiveWriter(settings.directory), runs, clock, changeLog)
     }
 }
 

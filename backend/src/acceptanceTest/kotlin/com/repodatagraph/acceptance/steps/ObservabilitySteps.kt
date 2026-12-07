@@ -12,6 +12,7 @@ import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
 import org.assertj.core.api.Assertions.assertThat
 import org.slf4j.LoggerFactory
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Drives the application over HTTP and reads the events it logged, from a Logback appender attached
@@ -22,7 +23,8 @@ class ObservabilitySteps(
     private val world: ApiWorld,
     private val objectMapper: ObjectMapper,
 ) {
-    private val appender = ListAppender<ILoggingEvent>()
+    // Thread-safe: the schedulers (the change feed's among them, #76) log while a step reads.
+    private val appender = ListAppender<ILoggingEvent>().apply { list = CopyOnWriteArrayList() }
     private val root = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as Logger
     private var event: ILoggingEvent? = null
 

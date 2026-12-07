@@ -51,6 +51,7 @@ class McpToolCalls(
             tool == DESCRIBE -> describe(caller)
             tool.startsWith(UPSERT) && TYPE.matches(tool.removePrefix(UPSERT)) -> upsert(tool.removePrefix(UPSERT), arguments, caller)
             tool == CONTEXT_PACK && request != null -> pack(api.call(request, caller))
+            tool == WATCH_CHANGES && request != null -> changes(api.call(request, caller))
             request != null -> answer(api.call(request, caller), hint = HINTS[tool])
             else -> refused("no tool named $tool")
         }
@@ -115,6 +116,32 @@ class McpToolCalls(
         return ToolOutcome(false, text, result, structured, more = listOf(objectMapper.writeValueAsString(manifest)))
     }
 
+    /**
+     * A page of the change feed (#76, FR8), answered as the events and the cursor to ask from next; a
+     * cursor older than the log as `cursor_expired`, naming the sequence to resync from.
+     */
+    private fun changes(answer: ApiAnswer): ToolOutcome =
+        when {
+            answer.status == GONE -> cursorExpired(answer)
+            !answer.ok -> failure(answer)
+            else -> {
+                val page = objectMapper.createObjectNode()
+                page.set<JsonNode>("events", answer.body.path("items"))
+                listOf("nextCursor", "latestSequence", "oldestSequence", "truncatedByPolicy").forEach { field ->
+                    answer.body.get(field)?.let { page.set<JsonNode>(field, it) }
+                }
+                success(page)
+            }
+        }
+
+    private fun cursorExpired(answer: ApiAnswer): ToolOutcome {
+        val oldest = answer.body.path("oldestSequence").asLong()
+        val text =
+            "$CURSOR_EXPIRED: resync from $oldest - the changes before it are no longer kept, so read the nodes you " +
+                "follow again, then watch from nextCursor of a call without a cursor"
+        return ToolOutcome(true, text, answer.body, outcome = CURSOR_EXPIRED)
+    }
+
     private fun failure(answer: ApiAnswer): ToolOutcome {
         val kind = kindOf(answer.status)
         return ToolOutcome(true, "$kind: ${objectMapper.writeValueAsString(answer.body)}", answer.body, outcome = kind)
@@ -168,6 +195,9 @@ class McpToolCalls(
             )
         private const val INVALID = "invalid"
         private const val CONFLICT = 409
+        private const val GONE = 410
+        private const val WATCH_CHANGES = "watch_changes"
+        private const val CURSOR_EXPIRED = "cursor_expired"
         private val TYPE = Regex("^[A-Z][A-Za-z0-9]*$")
 
         private fun blank(value: Any?): Boolean = value == null || (value is String && value.isBlank())
@@ -246,6 +276,11 @@ class McpToolCalls(
                     },
                 "evaluate_policy" to
                     Read(listOf("action")) { ApiCall("POST", "/api/v1/policy/evaluate", body = it.body("action", "facts")) },
+                WATCH_CHANGES to
+                    Read(
+                        emptyList(),
+                        get("/api/v1/changes", "cursor" to "cursor", "types" to "types", "keyPrefix" to "keyPrefix", "limit" to "limit"),
+                    ),
             )
 
         /** Every read tool, which the manifest must list and nothing else may. */
