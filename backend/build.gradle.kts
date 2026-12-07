@@ -23,6 +23,10 @@ springBoot {
 
 val cucumberVersion = "7.20.1"
 
+// The Model Context Protocol's Java SDK (#31, #97, ADR-0021): the server the API serves at /mcp, and
+// the client the acceptance suite drives it with. Pinned, like every dependency; one version for both.
+val mcpVersion = "1.1.5"
+
 java {
     toolchain {
         languageVersion.set(JavaLanguageVersion.of(17))
@@ -300,6 +304,9 @@ testing {
                 // wrong. Standalone: it brings its own shaded Jetty and does not fight Boot's. On
                 // every suite that compiles src/testSupport, because FakeGitHub lives there.
                 implementation("org.wiremock:wiremock-standalone:3.13.2")
+                // A real MCP client (#31, #97), so the scenarios drive /mcp as an agent's host would.
+                implementation("io.modelcontextprotocol.sdk:mcp-core:$mcpVersion")
+                implementation("io.modelcontextprotocol.sdk:mcp-json-jackson2:$mcpVersion")
                 implementation("io.cucumber:cucumber-java:$cucumberVersion")
                 implementation("io.cucumber:cucumber-spring:$cucumberVersion")
                 implementation("io.cucumber:cucumber-junit-platform-engine:$cucumberVersion")
