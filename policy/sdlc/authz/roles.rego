@@ -18,6 +18,14 @@ role_permits if {
 	input.action in data.sdlc.config.roles[r].actions
 }
 
+# An action that is about attribution rather than permission (#78): recording what an agent did is
+# open to every role the policy knows, so a key that may only read may still say what it did with
+# what it read. Who may record at all is agents.ledger's to decide, not a role's.
+role_permits if {
+	count(known_roles) > 0
+	input.action in object.get(data.sdlc.config, "attribution_actions", [])
+}
+
 ownership_permits if {
 	owner := data.sdlc.config.roles[data.sdlc.config.ownership_role]
 	input.action in owner.actions
