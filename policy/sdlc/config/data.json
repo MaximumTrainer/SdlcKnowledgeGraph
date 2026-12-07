@@ -25,6 +25,7 @@
   "unroled_clearance": "restricted",
   "anonymous_clearance": "restricted",
   "service_may_delete": true,
+  "agent_api": { "refused_kinds": ["user"] },
   "agent_actions": {
     "rollback": { "max_age_minutes": 60 }
   }

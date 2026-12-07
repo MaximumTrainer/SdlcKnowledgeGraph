@@ -18,3 +18,11 @@ service_denial := {"policy": "services.delete", "reason": "a service or agent ma
 	input.action == "delete"
 	data.sdlc.config.service_may_delete == false
 }
+
+# The agent query API (#31 FR3), POST /graphql/agent, is for agents and services: a person uses
+# /graphql, where the same queries are open to them. Which kinds of subject are refused is data,
+# data.sdlc.config.agent_api.refused_kinds, so an operator can open it to people without changing Rego.
+agent_api_denial := {"policy": "agents.api", "reason": "the agent query API is for agents and services; a person uses /graphql"} if {
+	object.get(input, ["context", "api"], "") == "agent"
+	input.subject.kind in object.get(data.sdlc.config, ["agent_api", "refused_kinds"], [])
+}
