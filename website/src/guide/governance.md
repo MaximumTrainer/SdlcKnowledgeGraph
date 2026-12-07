@@ -91,6 +91,11 @@ refused.
 | `agent-reader` | read, query | internal |
 | `agent-curator` | read, query, propose | internal |
 
+Every role may also `record`: start an agent run and record decisions in it
+(`POST /api/v1/agent-runs/**`, [ADR-0026](/adr/0026-agents-record-what-they-did-in-a-decision-ledger)).
+It needs only `graph:read`, since the ledger is attribution, not a change to the facts, and
+`agents.ledger` refuses it to anyone but an agent or a service.
+
 `propose` is making a proposal (`POST /api/v1/proposals`) and `review` accepting or rejecting one
 ([ADR-0025](/adr/0025-agents-propose-facts-and-people-decide)); both need `graph:write`. An
 `agent-curator` states a fact only by proposing it: it may not create, update or link.
@@ -234,6 +239,13 @@ reviews may review, as a user may. Accepting writes the fact as the decider's ow
 full confidence; the proposal and the decision stay in the graph, and the decision is on the change
 feed (`proposal.accepted`, `proposal.rejected`) and in the audit trail. The revision that added
 `propose`, `review` and `agents.review` is `sdlc-authz-1.3.0`.
+
+`agents.ledger` refuses `record` to a person, or anything else that is not an agent or a service:
+a person is not an agent run. `record` is granted to every known role through the configuration's
+`attribution_actions`, so no role's other grants changed. A run belongs to the key that started it,
+which alone may record in it or finish it; that is the API's check, not the policy's. A decision's
+citations are filtered when the ledger is read, as every read is. The revision that added `record`
+and `agents.ledger` is `sdlc-authz-1.4.0`.
 
 The change feed itself is filtered event by event as the reader: an event is kept only if the
 reader may read its target node (and both ends, for an edge), so the feed says nothing about a node

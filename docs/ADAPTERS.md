@@ -264,6 +264,11 @@ The integration user needs **read** on the CI tables listed, on `cmdb_rel_ci`, `
 `incident` and `sys_properties` — the last only because the health check reads one row from it — and
 nothing else. The connector never writes to ServiceNow.
 
+An incident whose `u_sdlc_decision` field holds an agent decision's correlation id, bare or as
+`Sdlc-Decision: <ref>`, is linked to that decision as its outcome
+([ADR-0026](adr/0026-agents-record-what-they-did-in-a-decision-ledger.md)). The field is read when
+the instance has it; nothing else is needed.
+
 Two things [#24](../../issues/24) asks for are not here. **OAuth client credentials** is configurable
 and refused at the health check: the token exchange is a second endpoint with its own refresh, and
 shipping a half-built one would be worse than saying so. **Retiring CIs that vanish from a full
@@ -695,6 +700,12 @@ connector like any other webhook: in a `SyncRun`, deduplicated, with that connec
 `status` is `SUCCESS` or `FAILED`, and `deployedAt` is an ISO-8601 instant. `deployedBy` is
 optional, and so is `pipeline.provider`, which defaults to `github-actions`. An artifact needs a
 `digest` or a `tag`; a digest is preferred, because it is what identifies the artifact.
+
+An agent's deployment names the decision behind it
+([ADR-0026](adr/0026-agents-record-what-they-did-in-a-decision-ledger.md)) with `decisionRef`, the
+correlation id `record_decision` answered, or with `commitMessage`, the deployed commit's message,
+whose last `Sdlc-Decision: <ref>` line is read. Either becomes the Deployment's `decisionRef`, and
+the deployment is linked to the decision as its outcome. Both are optional.
 
 The report becomes:
 

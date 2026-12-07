@@ -118,6 +118,7 @@ Run from source, the API answers on `http://localhost:8080/mcp` too.
 | `watch_changes` | The graph's changes after a cursor, in order, and the cursor to ask from next ([#76](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/76)); see [Following changes](#following-changes) | `GET /api/v1/changes` |
 | `evaluate_policy` | Whether the agent-actions policy allows an action, such as rollback, on the facts given | `POST /api/v1/policy/evaluate` |
 | `propose_fact` | Puts a node or relationship you found in front of a person, with how sure you are, why and where you found it; offered only to `agent-curator` ([#74](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/74)); see [Proposing a fact](#proposing-a-fact) | `POST /api/v1/proposals` |
+| `start_run`, `record_decision`, `finish_run` | Open a run, record what you did in it with the facts you relied on, and close it; any agent may call them ([#78](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/78)); see [Recording what you did](#recording-what-you-did) | `POST /api/v1/agent-runs`, `.../{id}/decisions`, `.../{id}/finish` |
 | `upsert_<Type>` | Creates a node of the type, or replaces the properties of the one at its key | `POST /api/v1/nodes/{type}`, then `PUT .../by-key` on 409 |
 
 There is one `upsert_<Type>` for every type a person may write. Its `props` schema is the type's
@@ -340,6 +341,52 @@ When to propose, and when to stop:
   evidence. It reopens the rejection; the same evidence does not.
 - `already asserted` means the graph holds the fact as you would state it. Nothing to do.
 
+## Recording what you did
+
+The ledger records what an agent did with what the graph told it
+([ADR-0026](/adr/0026-agents-record-what-they-did-in-a-decision-ledger)): the pull request it
+opened, the deployment it promoted, the change it declined, and the facts it relied on. It records
+attribution, not permission: any agent or service key may record, an `agent-reader` included, and a
+person may not.
+
+1. Call `start_run` with a one-sentence `goal` before you act, and keep the `runId` it answers.
+   Have your host send it as `X-Sdlc-Run-Id` on the MCP session if it can: every node your read
+   tools answer is then recorded as consulted by the run. The same header on `/graphql/agent` and
+   `POST /api/v1/context-pack` does the same.
+2. Call `record_decision` for each thing you do, or deliberately do not do:
+
+   ```json
+   {
+     "runId": "7d2c1f0e-1b2a-4c3d-8e9f-0a1b2c3d4e5f",
+     "kind": "act",
+     "action": "open-pr",
+     "target": "Repository:github.com/acme/payments",
+     "rationale": "1 dependent, confidence 0.95",
+     "cites": "auto",
+     "riskAssessment": { "blastRadiusNodes": 1, "maxConfidence": 0.95, "minConfidence": 0.95 }
+   }
+   ```
+
+   `kind` is `act`, `abstain` (you chose not to), `propose` (you proposed a fact instead) or
+   `escalate` (you handed it to a person). `cites` is the facts you relied on,
+   `[{"nodeId": "...", "query": "blast_radius"}]`, or `"auto"` for everything the run consulted.
+   Each citation is stamped with the confidence and observation time the graph gave it then. Keep
+   the rationale to a sentence or two of why; never put a prompt, model output or a secret in it.
+3. Paste the `trailer` the answer gives, `Sdlc-Decision: <decisionRef>`, on its own line at the end
+   of the commit message or pull request body the decision leads to, or send `decisionRef` in the
+   deployment report. When the deployment, pull request, incident or proposal arrives naming it, it
+   is linked to your decision as its outcome.
+4. Call `finish_run` with `succeeded`, `failed` or `abandoned`, once. A run left open for
+   `sdlc.agents.run-timeout` (6 hours) is marked abandoned.
+
+`not_found:` on `record_decision` names every target or citation the graph does not hold.
+`forbidden:` with `not your run` means the run was started by another key; `conflict:` with
+`run finished` that it is closed: start a new one.
+
+The decisions about a node are on its page and at
+`GET /api/v1/graph/agent-activity?nodeId=<id>`: read them before you act, to see whether another
+agent has already tried.
+
 ## The agent query API
 
 `GET /api/v1/agent/queries` lists the persisted queries, with the id to send, what each answers and
@@ -420,3 +467,7 @@ with a leading `#` comment that says what it answers. Then run
 | `sdlc.agents.max-results` | `SDLC_AGENT_MAX_RESULTS` | `200` |
 | `sdlc.agents.rate-limit.requests-per-minute` | `SDLC_AGENT_RATE_LIMIT_RPM` | `120` |
 | `sdlc.agents.rate-limit.burst` | `SDLC_AGENT_RATE_LIMIT_BURST` | `30` |
+| `sdlc.agents.run-timeout` | `SDLC_AGENT_RUN_TIMEOUT` | `PT6H` |
+| `sdlc.agents.abandon-interval` | `SDLC_AGENT_ABANDON_INTERVAL` | `PT5M` |
+| `sdlc.agents.max-consulted` | `SDLC_AGENT_MAX_CONSULTED` | `500` |
+| `sdlc.agents.max-cites` | `SDLC_AGENT_MAX_CITES` | `500` |

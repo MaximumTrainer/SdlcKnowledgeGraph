@@ -126,6 +126,10 @@ both halves of that.
 | `sdlc_proposals_total` | `kind`, `proposed_by_kind`, `outcome` | Proposals made and decided ([ADR-0025](adr/0025-agents-propose-facts-and-people-decide.md)): `pending` for one queued, `duplicate`, `previously_rejected`, `already_asserted` or `invalid` for one refused, `accepted`, `rejected` or `auto_accepted` for a decision. Each is also logged as `proposal.submitted` or `proposal.decided`. |
 | `sdlc_proposals_pending` | | Proposals waiting for a person, counted every `proposals.count-interval` (1 minute). NaN until the first count. |
 | `sdlc_proposals_stale` | | Those of them made more than `proposals.stale-after` (14 days) ago. A rising value is a queue nobody is working through. |
+| `sdlc_agent_runs_total` | `agent`, `status` | Agent runs started (`running`) and finished (`succeeded`, `failed`, `abandoned`) ([ADR-0026](adr/0026-agents-record-what-they-did-in-a-decision-ledger.md)), by the registered principal's name. Logged as `agent.run.started` and `agent.run.finished`. A rising `abandoned` is agents that never call `finish_run`. |
+| `sdlc_agent_decisions_total` | `agent`, `kind` | Decisions recorded, by `act`, `abstain`, `propose` or `escalate`; logged as `agent.decision.recorded`. The action is free text, so it is logged, not a label. |
+| `sdlc_agent_outcomes_total` | `outcome_kind` | Outcomes linked to a decision: `deployment.failed`, `pr.merged`, ... Logged as `agent.outcome.linked`. The same outcome stated again is not counted again. |
+| `sdlc_agent_outcomes_unmatched_total` | | Outcomes that named a correlation id no decision holds: a mistyped trailer, or a decision recorded on another instance. |
 
 `type` is always a type the ontology declares, because an undeclared one is refused before anything
 is counted, so the label's cardinality is the size of the ontology. A refusal the store is designed

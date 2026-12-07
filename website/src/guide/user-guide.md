@@ -248,6 +248,21 @@ Someone holding `graph:write` may decide:
 
 Without a login, or with only `graph:read`, the page is read-only. An agent may never decide.
 
+### Agent activity and the agents page
+
+A node's page ends with **Agent activity**: the decisions agents recorded about the node, newest
+first ([ADR-0026](/adr/0026-agents-record-what-they-did-in-a-decision-ledger)). Each shows the
+agent, what it did (`act`, `abstain`, `propose`, `escalate` and the action, such as `open-pr`), when,
+its rationale, how many facts it cited, and a badge for each outcome: green for a deployment that
+succeeded, a merged pull request or an accepted proposal, red for a failed deployment, a closed pull
+request, an incident or a rejected proposal. Citations of facts you may not see are counted, not
+shown.
+
+**Agents** in the header (`/admin/agents`) lists every run, newest first, with its agent, goal,
+status and how many queries and decisions it made. **Agent** and **Status** narrow it; **Apply**
+reads it again. Open a run by its agent's name to see its decisions, each with its target, rationale,
+the `Sdlc-Decision:` trailer that links an outcome back, and what came of it.
+
 ### The lifecycle page
 
 **Lifecycle** in the header (`/admin/lifecycle`) shows how the graph keeps its data over time
@@ -433,7 +448,7 @@ and a confidence ([Ontology](/guide/ontology#traversal-semantics) has the rules)
 | Request | Result |
 | --- | --- |
 | `GET /api/v1/graph/impact?nodeId=Repository:github.com/acme/shared-lib` | Every node a change reaches, with its distance, confidence, inferred flag and path, and counts by type. `depth` 1..5 (3), `minConfidence` 0..1 (0.5), `direction` `downstream` or `upstream` |
-| `GET /api/v1/graph/why-failed?deploymentId=Deployment:<key>` | The deployment's commit, repository, pipeline and environment, the last success before it, the dependencies deployed there since, and the reasons |
+| `GET /api/v1/graph/why-failed?deploymentId=Deployment:<key>` | The deployment's commit, repository, pipeline and environment, the last success before it, the dependencies deployed there since, the reasons, and `precedingDecisions`: what agents decided about its repository or artifact since that success, with what came of each |
 | `GET /api/v1/graph/owners?nodeId=CloudResource:aws:<arn>` | The teams that own a node, directly or through the repository it came from, with the path that says so |
 | `GET /api/v1/graph/neighbourhood?nodeId=Repository:github.com/acme/payments` | The nodes around one, and the edges between them, as the graph view draws them. `depth` 1..3 (1), `nodeTypes` and `edgeTypes` comma separated, `direction` `in`, `out` or `both` (both); at most 500 nodes, with `truncated` saying there were more ([Ontology](/guide/ontology#the-neighbourhood-of-a-node)) |
 
@@ -623,6 +638,28 @@ proposing (`propose`) and deciding (`review`) need `graph:write`, and an agent m
 | `GET /api/v1/proposals/{id}` | The proposal. `404` for an unknown one, or one about a type the caller may not read |
 | `POST /api/v1/proposals/{id}/accept` | `200` with the proposal, `accepted`, and `created`: the node's `id`, or the `edge` written. `409 {error: "cannot apply", errors}` when an end was deleted since; `409 {error: "proposal decided", status}` |
 | `POST /api/v1/proposals/{id}/reject` `{reason}` | `200` with the proposal, `rejected`, and the reason. `400 {errors}` without a reason |
+
+### Agent runs
+
+`/api/v1/agent-runs` is the decision ledger
+([ADR-0026](/adr/0026-agents-record-what-they-did-in-a-decision-ledger)). Reading it needs
+`graph:read`; writing to it is `record`, also on `graph:read`, and only an agent or a service may.
+Send `X-Sdlc-Run-Id: <id>` on `/graphql/agent`, `/mcp` or `POST /api/v1/context-pack` to record what
+those answer as consulted by the run.
+
+| Request | Result |
+| --- | --- |
+| `POST /api/v1/agent-runs` `{goal, host, externalRef}` | `201` with the run, `running`. `403 {error: "policy denied", policy: "agents.ledger"}` for a person |
+| `POST /api/v1/agent-runs/{id}/decisions` `{kind, action, target, rationale, cites, citedEdges, riskAssessment}` | `201` with the decision, its `decisionRef` and the `trailer` to paste. `cites` is `[{nodeId, query}]` or `"auto"`. `404 {error: "nodes not found", missing}`; `403 {error: "not your run"}`; `409 {error: "run finished", status}` |
+| `POST /api/v1/agent-runs/{id}/finish` `{status}` | `200` with the run, `succeeded`, `failed` or `abandoned`. `409` when it is finished already |
+| `POST /api/v1/agent-runs/{id}/consulted` `{nodeIds, query}` | `204`: node ids a query elsewhere answered, recorded as consulted |
+| `GET /api/v1/agent-runs?agentId=&status=&since=&cursor=&limit=` | `{items, nextCursor}`, newest first |
+| `GET /api/v1/agent-runs/{id}` | The run with its `decisions`, their citations and outcomes |
+| `GET /api/v1/graph/agent-activity?nodeId=&depth=&since=&limit=` | `{items: [{decision, run, citedCount, outcomes}], truncated, truncatedByPolicy}`, newest first. `depth` 0 or 1 (0) takes in the node's neighbours; `limit` 1..200 (50) |
+
+A deployment report's `decisionRef`, or an `Sdlc-Decision: <ref>` line in its `commitMessage`, links
+the deployment to the decision; so does `decisionRef` on a node written through the API, a
+proposal, or ServiceNow's `u_sdlc_decision` field on an incident.
 
 ### Lifecycle
 

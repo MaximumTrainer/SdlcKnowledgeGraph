@@ -407,7 +407,10 @@ again. 1.12.0 declares the facts a derived lifecycle event adds to a `ChangeEven
 ([ADR-0024](adr/0024-derived-lifecycle-events-are-published-by-the-graph.md)). 1.13.0 adds
 `Proposal`, a node or relationship an agent proposes for a person to accept or reject, with
 `PROPOSED_BY` from a node to the proposal it was accepted from and `SUPERSEDES` from a proposal to
-the rejection it reopens; see [Proposals](#proposals). `GET /api/v1/ontology` serves the flag with every node type, and the web interface
+the rejection it reopens; see [Proposals](#proposals). 1.14.0 adds `AgentRun` and `Decision`, what
+agents did and why, with `HAS_DECISION`, `ACTED_ON`, `CITES` and `OUTCOME_OF`, and an optional
+`decisionRef` on Deployment, PullRequest, Incident and Proposal; see
+[The decision ledger](#the-decision-ledger). `GET /api/v1/ontology` serves the flag with every node type, and the web interface
 leaves meta types out of its navigation; they can still be opened by their URL.
 
 Person, Policy, Incident, ChangeRequest and Requirement arrive with the M2 and M3 connectors that
@@ -539,6 +542,25 @@ about (`targetKey`: a node's id, or `TYPE:fromId>toId`), who proposed it, how su
 
 The link engine's candidates are the queue's `CANDIDATE_LINK` proposals, decided through it as
 through the links page.
+
+## The decision ledger
+
+What an agent did with what the graph told it is recorded as meta nodes
+([#78](../../issues/78), [ADR-0026](adr/0026-agents-record-what-they-did-in-a-decision-ledger.md)),
+written only through `/api/v1/agent-runs`.
+
+| Type or relationship | What it holds |
+| --- | --- |
+| `AgentRun` | One invocation of an agent or a service: who (`agentId`, `agentKind`, `actorId`, `onBehalfOf`), its `goal`, `host`, `externalRef`, `status` (`running`, `succeeded`, `failed`, `abandoned`), when it started and finished, `queryCount`, `decisionCount`, and `consulted`, JSON of the node ids its queries answered |
+| `Decision` | One action, or deliberate non-action, in a run: `kind` (`act`, `abstain`, `propose`, `escalate`), `action`, `target`, `rationale`, `riskAssessment` JSON, `decidedAt`, its correlation id `decisionRef`, and `citedEdges`, JSON of the relationships it relied on |
+| `HAS_DECISION` | AgentRun to each Decision made in it (inverse `DECISION_OF`) |
+| `ACTED_ON` | Decision to its target (inverse `ACTED_ON_BY`) |
+| `CITES` | Decision to a fact it relied on (inverse `CITED_BY`), with `query`, `confidenceSeen`, `observedAtSeen` and `validToSeen`: what the graph said of the fact when the decision was recorded |
+| `OUTCOME_OF` | Deployment, PullRequest, Incident or Proposal to the Decision its `decisionRef` names (inverse `HAS_OUTCOME`), with `outcomeKind` (`deployment.succeeded`, `deployment.failed`, `pr.opened`, `pr.merged`, `pr.closed`, `incident.opened`, `proposal.accepted`, `proposal.rejected`) and `observedAt` |
+
+A node of an outcome type that carries `decisionRef`, the bare id or the trailer
+`Sdlc-Decision: <id>`, is linked when it is written, whichever writer wrote it. Runs and decisions are
+not versioned, not archived and not logged on the change feed.
 
 ## Provenance
 
