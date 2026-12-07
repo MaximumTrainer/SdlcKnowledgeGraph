@@ -155,4 +155,11 @@ class ScopePolicyTest {
     fun `a path spelled to slip past the families is still covered`() {
         assertEquals(RouteRequirement.Scopes(setOf(GraphScope.WRITE)), ScopePolicy.requirementFor("post", "/api/v1/nodes/Team"))
     }
+
+    @Test
+    fun `the agent surfaces need graph read, and a persisted query what its document needs`() {
+        assertEquals(RouteRequirement.ByPersistedQuery, ScopePolicy.requirementFor("POST", "/graphql/agent"))
+        assertEquals(RouteRequirement.Scopes(setOf(GraphScope.READ)), ScopePolicy.requirementFor("POST", "/mcp"))
+        assertEquals(RouteRequirement.Scopes(setOf(GraphScope.READ)), ScopePolicy.requirementFor("GET", "/api/v1/agent/queries"))
+    }
 }
