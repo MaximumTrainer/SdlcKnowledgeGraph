@@ -36,6 +36,7 @@ while the slow ones are left to push and CI.
 | `integrationTest` | `backend/src/integrationTest` | yes | pre-push, CI |
 | `acceptanceTest` | `backend/src/acceptanceTest` | yes | pre-push, CI |
 | `contractTest` | `backend/src/contractTest` | yes | pre-push, CI |
+| `evalTest` | `backend/src/evalTest` | yes | CI (`eval` job); not in `check` |
 
 `acceptanceTest` runs three Cucumber suites, each with its own Spring context, because what they
 differ in is fixed when the context starts: the main suite (`features/`), which calls the API as a
@@ -98,6 +99,7 @@ cd backend
 ./gradlew acceptanceTest    # Gherkin features
 ./gradlew contractTest      # Pact provider verification
 ./gradlew check             # everything above, plus ktlint and detekt
+./gradlew evalTest          # answer quality against the golden questions; not part of check
 ```
 
 Frontend:
@@ -235,6 +237,59 @@ are not firing, run it again and confirm `.git/hooks/pre-commit` exists.
 `LEFTHOOK=0 git commit` bypasses the hooks. It exists for emergencies such as committing a fix while
 the toolchain itself is broken. Using it to avoid a failing test defeats the point of having gates,
 and CI will fail anyway.
+
+## Answer quality
+
+Whether the graph's answers are *right* is scored separately from whether the code does what it was
+written to do ([#32](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/32),
+[ADR-0027](/adr/0027-answer-quality-is-scored-against-golden-questions)). `./gradlew evalTest`
+seeds a Testcontainers Neo4j from the fixtures under `eval/fixtures/`, asks every golden question in
+`eval/questions/` through the agent query API (or `/graphql` for a question asked as a person), and
+scores each answer:
+
+| Metric | Over | Means |
+| --- | --- | --- |
+| `precision` | node ids | share of returned nodes that were expected |
+| `recall` | node ids | share of expected nodes returned |
+| `f1` | node ids | their harmonic mean |
+| `weightedRecall` | node ids | recall, each node counted at the confidence the answer gave it |
+| `edgePrecision`, `edgeRecall`, `edgeF1` | `(type, from, to)` | the same over relationships, where a question names them |
+
+The run fails when a question returns a node it lists as `forbidden`, when a question or a query type
+falls below its floors in `eval/thresholds.yaml`, when a type's p95 latency passes the ceiling
+(`latencyP95Ms`, 1500 ms), or when a type's score falls more than 0.02 below `eval/baseline.json`.
+It writes `backend/build/reports/eval/report.json` and `report.md`; CI puts the Markdown in the job
+summary and on the pull request.
+
+A question is one file, named by its id:
+
+```yaml
+id: q-who-owns-payments
+query: whoOwns                       # a persisted query
+variables: { nodeId: "Repository:github.com/acme/payments" }
+fixtures: [core]                     # eval/fixtures/core.yaml
+expected:
+  nodes: ["Team:payments-team"]      # node ids, Type:key
+  edges:                             # optional; as stored, whichever way the query walked them
+    - { type: OWNED_BY, from: "Repository:github.com/acme/payments", to: "Team:payments-team" }
+  forbidden: ["Team:web-team"]       # returning one fails the question
+thresholds: { recall: 1.0 }          # optional; overrides the type's floors
+subject: { kind: agent }             # or { kind: user, roles: [viewer] }
+tags: [who-owns, github]
+```
+
+```bash
+cd backend
+./gradlew evalTest                                  # score, fail on a floor or a regression
+./gradlew evalTest -Deval.regression-tolerance=0.05 # allow more drift from the baseline
+./gradlew updateEvalBaseline                        # rewrite eval/baseline.json from a passing run
+```
+
+`updateEvalBaseline` writes the baseline only when the run passed, and the new file is committed like
+any other change, so lowering it is something a reviewer sees. The unit suite's `GoldenSetTest`
+checks the set itself without a database: every question names a persisted query and fixtures that
+exist, and every node and relationship it expects is in one of them. When a defect in an answer is
+fixed, add the question that would have caught it.
 
 ## Testcontainers
 

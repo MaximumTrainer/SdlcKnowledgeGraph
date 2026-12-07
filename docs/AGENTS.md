@@ -439,6 +439,17 @@ with a leading `#` comment that says what it answers. Then run
 `./gradlew generatePersistedQueryManifest` and commit both. `persistedQueryManifestCheck`, part of
 `check`, fails while the manifest is stale, and a test validates every query against the schema.
 
+## How well the answers are scored
+
+The persisted queries are scored against golden questions on every pull request
+([ADR-0027](adr/0027-answer-quality-is-scored-against-golden-questions.md),
+[TESTING.md](TESTING.md#answer-quality)): precision, recall and F1 over the nodes an answer returns,
+the same over its relationships, and recall weighted by the confidence the answer gave. The latest
+published report is `GET /api/v1/eval/latest`, and **Eval** in the web interface (`/admin/eval`);
+`sdlc_eval_score{type, metric}` carries its scores to Prometheus. A score is a measure of these
+questions over these fixtures, not of every question: trust an answer's own `confidence` and
+provenance over the report.
+
 ## The guarantees
 
 - **One decision path.** Every tool call is the REST request in the table above, made over loopback

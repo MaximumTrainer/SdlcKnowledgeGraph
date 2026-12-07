@@ -263,6 +263,15 @@ status and how many queries and decisions it made. **Agent** and **Status** narr
 reads it again. Open a run by its agent's name to see its decisions, each with its target, rationale,
 the `Sdlc-Decision:` trailer that links an outcome back, and what came of it.
 
+### Answer quality
+
+**Eval** in the header (`/admin/eval`) shows how well the graph answered the golden questions on the
+latest published run of the evaluation harness
+([ADR-0027](/adr/0027-answer-quality-is-scored-against-golden-questions)): whether the run passed,
+the build, ontology and policy it evaluated, the overall F1, and each query type's precision, recall,
+F1, edge F1, p95 latency and a line of its F1 over the recent runs. Open a question by its id to see
+the nodes its answer missed, the ones it returned that were not expected, and why it failed.
+
 ### The lifecycle page
 
 **Lifecycle** in the header (`/admin/lifecycle`) shows how the graph keeps its data over time
@@ -660,6 +669,17 @@ those answer as consulted by the run.
 A deployment report's `decisionRef`, or an `Sdlc-Decision: <ref>` line in its `commitMessage`, links
 the deployment to the decision; so does `decisionRef` on a node written through the API, a
 proposal, or ServiceNow's `u_sdlc_decision` field on an incident.
+
+### Evaluation runs
+
+`/api/v1/eval` serves the runs the answer-quality harness published
+([ADR-0027](/adr/0027-answer-quality-is-scored-against-golden-questions)) to any caller with
+`graph:read`. A run is published by the harness, never over the API.
+
+| Request | Result |
+| --- | --- |
+| `GET /api/v1/eval/latest` | The latest report with its `id`: `runAt`, `gitSha`, `ontologyVersion`, `policyRevision`, `passed`, `overall`, `byType`, `questions` (each with its scores, `missing`, `unexpected`, edges, `forbiddenHits` and `failures`) and `failures`. `404 {error}` before any run |
+| `GET /api/v1/eval/runs?limit=` | `{items}`, newest first: each run without its questions. `limit` 1..100 (20); `400 {errors}` otherwise |
 
 ### Lifecycle
 
