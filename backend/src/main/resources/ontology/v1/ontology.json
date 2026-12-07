@@ -1,5 +1,5 @@
 {
-  "version": "1.10.0",
+  "version": "1.11.0",
   "nodeTypes": [
     {
       "name": "Repository",
@@ -465,6 +465,62 @@
       "sensitivity": "restricted",
       "questions": [],
       "examples": [{"name":"payments-deployer","ownedBy":"platform","description":"Reports deployments of the payments service"}]
+    },
+    {
+      "name": "ChangeEvent",
+      "description": "One change to the graph, in the order the changes were committed.",
+      "identity": ["sequence"],
+      "properties": [
+        { "name": "sequence", "type": "int", "required": true, "description": "Its place in the log: gap-free, ever-increasing, the cursor a reader resumes from", "examples": [42] },
+        { "name": "occurredAt", "type": "instant", "required": true, "description": "When the change was committed", "examples": ["2026-12-01T10:00:00Z"] },
+        { "name": "op", "type": "string", "required": true, "description": "What the change did, such as node.updated or edge.created", "examples": ["node.updated", "edge.created"] },
+        { "name": "targetType", "type": "string", "required": true, "description": "The type of the node changed, or of a relationship's from end", "examples": ["Repository"] },
+        { "name": "targetKey", "type": "string", "required": true, "description": "The key of the node changed, or of a relationship's from end", "examples": ["github.com/acme/payments"] },
+        { "name": "edgeType", "type": "string", "required": false, "description": "The relationship's type, for a change to one", "examples": ["OWNED_BY"] },
+        { "name": "edgeFromId", "type": "string", "required": false, "description": "The id of the relationship's from end, for a change to one", "examples": ["Repository:github.com/acme/payments"] },
+        { "name": "edgeToId", "type": "string", "required": false, "description": "The id of the relationship's to end, for a change to one", "examples": ["Team:platform"] },
+        { "name": "changedProperties", "type": "string[]", "required": true, "description": "The names of the properties that changed; never their values", "examples": [["description"]] },
+        { "name": "subjectId", "type": "string", "required": true, "description": "Who made the change: a user, a service principal, or system", "examples": ["dan"] },
+        { "name": "subjectKind", "type": "string", "required": true, "description": "What kind of subject made the change", "enum": ["user", "service", "agent", "system"], "examples": ["user"] },
+        { "name": "sourceSystem", "type": "string", "required": false, "description": "The source system the write stated", "examples": ["github"] },
+        { "name": "syncRunId", "type": "string", "required": false, "description": "The sync run that made the change, where one did", "examples": ["0b9f4d1e-6c1a-4b8e-9f2a-3c5d7e9f1a2b"] }
+      ],
+      "meta": true,
+      "displayProperty": "sequence",
+      "alias": [],
+      "mergeScope": [],
+      "sensitivity": "restricted",
+      "questions": [],
+      "examples": [{"sequence":42,"occurredAt":"2026-12-01T10:00:00Z","op":"node.updated","targetType":"Repository","targetKey":"github.com/acme/payments","changedProperties":["description"],"subjectId":"dan","subjectKind":"user","sourceSystem":"manual"}]
+    },
+    {
+      "name": "Subscription",
+      "description": "A webhook the change feed is delivered to, filtered and signed, from a cursor.",
+      "identity": ["id"],
+      "properties": [
+        { "name": "id", "type": "string", "required": true, "description": "The subscription's id, as its API names it", "examples": ["6f1c3a52-6c55-4cf4-9b8b-2b3a1c9e8d10"] },
+        { "name": "name", "type": "string", "required": true, "description": "What its creator calls it", "examples": ["ops-hook"] },
+        { "name": "url", "type": "string", "required": true, "description": "Where batches are posted: https, and never inside the network", "format": "url", "examples": ["https://hooks.example.com/sdlc"] },
+        { "name": "enabled", "type": "boolean", "required": true, "description": "False once it is dead-lettered or its owner may no longer act", "examples": [true] },
+        { "name": "createdBy", "type": "string", "required": true, "description": "The subject that created it, and that its batches are read as", "examples": ["ops"] },
+        { "name": "createdAt", "type": "instant", "required": true, "description": "When its creator subscribed it to the feed", "examples": ["2026-12-01T09:00:00Z"] },
+        { "name": "lastDeliveredSequence", "type": "int", "required": true, "description": "The sequence of the last event delivered, or passed over by its filters", "examples": [12] },
+        { "name": "failures", "type": "int", "required": false, "description": "Attempts that have failed in a row since the last delivery", "examples": [0] },
+        { "name": "deadLetteredAt", "type": "instant", "required": false, "description": "When it was given up on after its last allowed attempt", "examples": ["2026-12-01T12:00:00Z"] },
+        { "name": "nextAttemptAt", "type": "instant", "required": false, "description": "When a failed batch is next tried, on the backoff schedule", "examples": ["2026-12-01T09:05:05Z"] },
+        { "name": "types", "type": "string[]", "required": false, "description": "The node types it follows; an edge touching one is followed too", "examples": [["Repository"]] },
+        { "name": "edgeTypes", "type": "string[]", "required": false, "description": "The relationship types it follows", "examples": [["DEPENDS_ON"]] },
+        { "name": "keyPrefix", "type": "string", "required": false, "description": "The key prefix a followed node or relationship end has", "examples": ["github.com/acme/"] },
+        { "name": "nodeId", "type": "string", "required": false, "description": "The node whose neighbourhood it follows", "examples": ["Service:payments-api"] },
+        { "name": "depth", "type": "int", "required": false, "description": "How many hops out from nodeId it follows, 1 or 2", "examples": [1] }
+      ],
+      "meta": true,
+      "displayProperty": "name",
+      "alias": [],
+      "mergeScope": [],
+      "sensitivity": "confidential",
+      "questions": [],
+      "examples": [{"id":"6f1c3a52-6c55-4cf4-9b8b-2b3a1c9e8d10","name":"ops-hook","url":"https://hooks.example.com/sdlc","enabled":true,"createdBy":"ops","createdAt":"2026-12-01T09:00:00Z","lastDeliveredSequence":12,"failures":0}]
     }
   ],
   "edgeTypes": [

@@ -1,7 +1,7 @@
 // GENERATED FROM ontology/v1 - DO NOT EDIT
 // Run ./gradlew generateOntology after changing the registry.
 
-export const ONTOLOGY_VERSION = '1.10.0'
+export const ONTOLOGY_VERSION = '1.11.0'
 
 export interface Provenance {
   sourceSystem: string
@@ -978,6 +978,153 @@ export interface ServicePrincipal {
   kind?: ServicePrincipalKind
 }
 
+export type ChangeEventSubjectKind = 'user' | 'service' | 'agent' | 'system'
+
+/** One change to the graph, in the order the changes were committed. */
+export interface ChangeEvent {
+  id: string
+  /**
+   * Its place in the log: gap-free, ever-increasing, the cursor a reader resumes from
+   * @example 42
+   */
+  sequence: number
+  /**
+   * When the change was committed
+   * @example "2026-12-01T10:00:00Z"
+   */
+  occurredAt: string
+  /**
+   * What the change did, such as node.updated or edge.created
+   * @example "node.updated"
+   */
+  op: string
+  /**
+   * The type of the node changed, or of a relationship's from end
+   * @example "Repository"
+   */
+  targetType: string
+  /**
+   * The key of the node changed, or of a relationship's from end
+   * @example "github.com/acme/payments"
+   */
+  targetKey: string
+  /**
+   * The relationship's type, for a change to one
+   * @example "OWNED_BY"
+   */
+  edgeType?: string
+  /**
+   * The id of the relationship's from end, for a change to one
+   * @example "Repository:github.com/acme/payments"
+   */
+  edgeFromId?: string
+  /**
+   * The id of the relationship's to end, for a change to one
+   * @example "Team:platform"
+   */
+  edgeToId?: string
+  /**
+   * The names of the properties that changed; never their values
+   * @example ["description"]
+   */
+  changedProperties: string[]
+  /**
+   * Who made the change: a user, a service principal, or system
+   * @example "dan"
+   */
+  subjectId: string
+  /**
+   * What kind of subject made the change
+   * @example "user"
+   */
+  subjectKind: ChangeEventSubjectKind
+  /**
+   * The source system the write stated
+   * @example "github"
+   */
+  sourceSystem?: string
+  /**
+   * The sync run that made the change, where one did
+   * @example "0b9f4d1e-6c1a-4b8e-9f2a-3c5d7e9f1a2b"
+   */
+  syncRunId?: string
+}
+
+/** A webhook the change feed is delivered to, filtered and signed, from a cursor. */
+export interface Subscription {
+  id: string
+  /**
+   * What its creator calls it
+   * @example "ops-hook"
+   */
+  name: string
+  /**
+   * Where batches are posted: https, and never inside the network
+   * @example "https://hooks.example.com/sdlc"
+   */
+  url: string
+  /**
+   * False once it is dead-lettered or its owner may no longer act
+   * @example true
+   */
+  enabled: boolean
+  /**
+   * The subject that created it, and that its batches are read as
+   * @example "ops"
+   */
+  createdBy: string
+  /**
+   * When its creator subscribed it to the feed
+   * @example "2026-12-01T09:00:00Z"
+   */
+  createdAt: string
+  /**
+   * The sequence of the last event delivered, or passed over by its filters
+   * @example 12
+   */
+  lastDeliveredSequence: number
+  /**
+   * Attempts that have failed in a row since the last delivery
+   * @example 0
+   */
+  failures?: number
+  /**
+   * When it was given up on after its last allowed attempt
+   * @example "2026-12-01T12:00:00Z"
+   */
+  deadLetteredAt?: string
+  /**
+   * When a failed batch is next tried, on the backoff schedule
+   * @example "2026-12-01T09:05:05Z"
+   */
+  nextAttemptAt?: string
+  /**
+   * The node types it follows; an edge touching one is followed too
+   * @example ["Repository"]
+   */
+  types?: string[]
+  /**
+   * The relationship types it follows
+   * @example ["DEPENDS_ON"]
+   */
+  edgeTypes?: string[]
+  /**
+   * The key prefix a followed node or relationship end has
+   * @example "github.com/acme/"
+   */
+  keyPrefix?: string
+  /**
+   * The node whose neighbourhood it follows
+   * @example "Service:payments-api"
+   */
+  nodeId?: string
+  /**
+   * How many hops out from nodeId it follows, 1 or 2
+   * @example 1
+   */
+  depth?: number
+}
+
 export type NodeType =
   | 'Repository'
   | 'Team'
@@ -1001,6 +1148,8 @@ export type NodeType =
   | 'NodeVersion'
   | 'OntologyMigration'
   | 'ServicePrincipal'
+  | 'ChangeEvent'
+  | 'Subscription'
 
 export const NODE_TYPES: readonly NodeType[] = [
   'Repository',
@@ -1024,7 +1173,9 @@ export const NODE_TYPES: readonly NodeType[] = [
   'ConnectorState',
   'NodeVersion',
   'OntologyMigration',
-  'ServicePrincipal'
+  'ServicePrincipal',
+  'ChangeEvent',
+  'Subscription'
 ]
 
 export type EdgeTypeName =
