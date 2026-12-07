@@ -3,6 +3,7 @@ package com.repodatagraph.config
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.repodatagraph.adapter.`in`.agent.AgentQueryAudit
 import com.repodatagraph.adapter.`in`.agent.AgentRateLimiter
+import com.repodatagraph.adapter.`in`.agent.ClientAddress
 import com.repodatagraph.adapter.`in`.agent.LogAgentQueryAudit
 import com.repodatagraph.adapter.`in`.graphql.agent.PersistedQueries
 import com.repodatagraph.adapter.`in`.mcp.LoopbackGraphApi
@@ -97,7 +98,7 @@ class AgentConfig {
             subject = subject.id,
             kind = subject.kind.wireName,
             requestId = MDC.get(RequestIdFilter.MDC_KEY) ?: request.getHeader(RequestIdFilter.HEADER),
-            remote = request.remoteAddr,
+            remote = ClientAddress.of(request),
         )
     }
 }

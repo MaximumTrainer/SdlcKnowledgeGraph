@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.repodatagraph.adapter.`in`.agent.AgentQueryAudit
 import com.repodatagraph.adapter.`in`.agent.AgentQueryEvent
 import com.repodatagraph.adapter.`in`.agent.AgentRateLimiter
+import com.repodatagraph.adapter.`in`.agent.ClientAddress
 import com.repodatagraph.adapter.`in`.security.PolicySubjects
 import com.repodatagraph.adapter.`in`.security.PolicyTally
 import com.repodatagraph.adapter.out.policy.WasmPolicyDecisionPoint
@@ -83,7 +84,7 @@ class AgentGraphQlController(
                 else -> bounds(query) ?: rateLimited(subject.kind, subject.id, request)
             }
         if (refusal != null) {
-            record(caller, query, reference ?: "(none)", refusal.statusCode.value(), started)
+            record(caller, query, refusal.statusCode.value(), started)
             return refusal
         }
         checkNotNull(query)
@@ -111,7 +112,7 @@ class AgentGraphQlController(
         val extensions = LinkedHashMap((answer["extensions"] as? Map<String, Any?>).orEmpty())
         extensions["meta"] = meta(query, PolicyTally.of(request), cut.count)
         answer["extensions"] = extensions
-        record(caller, query, query.name, if (response.errors.isEmpty()) HttpStatus.OK.value() else ERRORED, started)
+        record(caller, query, if (response.errors.isEmpty()) HttpStatus.OK.value() else ERRORED, started)
         return ResponseEntity.ok(answer)
     }
 
@@ -151,7 +152,7 @@ class AgentGraphQlController(
         id: String,
         request: HttpServletRequest,
     ): ResponseEntity<Map<String, Any?>>? {
-        val key = if (kind == SubjectKind.ANONYMOUS) "anonymous@${request.remoteAddr}" else "${kind.wireName}:$id"
+        val key = if (kind == SubjectKind.ANONYMOUS) "anonymous@${ClientAddress.of(request)}" else "${kind.wireName}:$id"
         val wait: Duration = limiter.acquire(key) ?: return null
         return ResponseEntity
             .status(HttpStatus.TOO_MANY_REQUESTS)
@@ -176,13 +177,12 @@ class AgentGraphQlController(
     private fun record(
         caller: Caller,
         query: PersistedQuery?,
-        name: String,
         status: Int,
         started: Long,
     ) = audit.record(
         AgentQueryEvent(
             surface = SURFACE,
-            name = query?.name ?: name.take(MAX_NAME),
+            name = query?.name ?: UNKNOWN,
             persistedQueryId = query?.id,
             subject = caller.subject,
             kind = caller.kind,
@@ -235,7 +235,7 @@ class AgentGraphQlController(
         const val PATH = "/graphql/agent"
         private const val SURFACE = "graphql"
         private const val ERRORED = -1
-        private const val MAX_NAME = 64
+        private const val UNKNOWN = "unknown"
         private const val NANOS_PER_MILLI = 1_000_000L
         private const val REQUIRED_REASON =
             "only persisted queries run here: send {\"id\": \"<id or name>\"}, as GET /api/v1/agent/queries lists them"

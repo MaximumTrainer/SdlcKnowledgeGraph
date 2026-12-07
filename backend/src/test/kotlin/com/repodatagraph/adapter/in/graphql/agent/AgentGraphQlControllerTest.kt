@@ -127,6 +127,11 @@ class AgentGraphQlControllerTest {
         send("""{"id": "${"0".repeat(64)}"}""")
             .andExpect(status().isNotFound)
             .andExpect(jsonPath("$.error").value("persisted_query_not_found"))
+        val event = argumentCaptor<AgentQueryEvent>()
+        verify(audit).record(event.capture())
+        // Whatever a caller sends, the counter's name label stays one of a fixed list.
+        org.junit.jupiter.api.Assertions
+            .assertEquals("unknown", event.firstValue.name)
     }
 
     @Test
