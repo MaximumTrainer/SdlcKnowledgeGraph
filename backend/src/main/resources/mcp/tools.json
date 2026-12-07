@@ -1,5 +1,5 @@
 {
-  "ontologyVersion": "1.11.0",
+  "ontologyVersion": "1.12.0",
   "tools": [
     {
       "name": "describe_ontology",

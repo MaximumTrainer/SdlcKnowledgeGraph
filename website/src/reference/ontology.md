@@ -4,7 +4,7 @@
 # Ontology reference
 
 Every type the graph may contain, as declared by the registry. This page describes ontology
-**v1.11.0**. It is generated, so a type added to the registry appears here without
+**v1.12.0**. It is generated, so a type added to the registry appears here without
 anyone writing a page for it.
 
 ## Node types
@@ -717,6 +717,18 @@ Identity: `sequence`
 | `subjectKind` | `string`, one of `user`, `service`, `agent`, `system` | yes | What kind of subject made the change | `user` |
 | `sourceSystem` | `string` | no | The source system the write stated | `github` |
 | `syncRunId` | `string` | no | The sync run that made the change, where one did | `0b9f4d1e-6c1a-4b8e-9f2a-3c5d7e9f1a2b` |
+| `eventId` | `string` | no | A derived event's id: the hex sha256 of its kind, work item URI, change sha and deployment id, so the feed keeps one | `4f9e8a0c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b` |
+| `workItemUri` | `string` | no | The URI of the work item a work_item event is about | `chorus://task/01JABC` |
+| `changeSha` | `string` | no | The sha of the change that carried the work item in or out | `a1b2c3` |
+| `deploymentId` | `string` | no | The id of the deployment that caused a derived event | `Deployment:acme/payments:1.4.0#production#1789297200` |
+| `environmentKey` | `string` | no | The key of the environment the deployment was to | `production` |
+| `environmentTier` | `string`, one of `production`, `pre_production`, `development`, `other` | no | That environment's tier, other where it has none | `production` |
+| `status` | `string` | no | How the deployment that caused a derived event ended | `SUCCESS` |
+| `deployedAt` | `instant` | no | When the deployment that caused a derived event happened | `2026-09-13T11:00:00Z` |
+| `workItems` | `string[]` | no | For deployment.failed, the URIs of the work items the deployment would have made live | `["chorus://task/01JABC"]` |
+| `lineage` | `string`, one of `known`, `unknown` | no | Whether the deployment's artifact says which changes it contains | `known` |
+| `sourceId` | `string` | no | The deployment's identifier in the system that reported it, such as its run URL | `https://github.com/acme/payments/actions/runs/7` |
+| `causedBy` | `int` | no | The sequence of the write that completed the deployment the event was derived from | `41` |
 
 Example:
 
@@ -759,6 +771,8 @@ Identity: `id`
 | `keyPrefix` | `string` | no | The key prefix a followed node or relationship end has | `github.com/acme/` |
 | `nodeId` | `string` | no | The node whose neighbourhood it follows | `Service:payments-api` |
 | `depth` | `int` | no | How many hops out from nodeId it follows, 1 or 2 | `1` |
+| `ops` | `string[]` | no | The kinds of event it follows; family.* follows a family | `["work_item.live"]` |
+| `environmentTiers` | `string[]` | no | The environment tiers whose derived events it follows | `["production"]` |
 
 Example:
 
