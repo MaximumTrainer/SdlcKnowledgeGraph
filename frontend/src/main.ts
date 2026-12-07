@@ -9,6 +9,7 @@ import SyncRunsView from './views/SyncRunsView.vue'
 import LifecycleView from './views/LifecycleView.vue'
 import PolicyView from './views/PolicyView.vue'
 import CandidateLinksView from './views/CandidateLinksView.vue'
+import ProposalsView from './views/ProposalsView.vue'
 import NotFound from './views/NotFound.vue'
 import AuthCallback from './views/AuthCallback.vue'
 import { apiClient } from './services/api'
@@ -60,6 +61,7 @@ const router = createRouter({
     { path: '/sync-runs', component: SyncRunsView },
     // The review of the link engine's candidate owners for cloud resources (#28).
     { path: '/links/candidates', component: CandidateLinksView },
+    { path: '/review/proposals', component: ProposalsView },
     // The data lifecycle's administration (#33): migrations, the archive, each connector's rules.
     { path: '/admin/lifecycle', component: LifecycleView },
     { path: '/admin/policy', component: PolicyView },

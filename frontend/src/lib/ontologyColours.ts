@@ -31,7 +31,9 @@ export const ONTOLOGY_COLOURS: Record<NodeType, string> = {
   NodeVersion: '#a0aec0',
   OntologyMigration: '#1a202c',
   ChangeEvent: '#285e61',
-  Subscription: '#744210'
+  Subscription: '#744210',
+  // An agent's proposal (#74), waiting for a person.
+  Proposal: '#b7791f'
 }
 
 /** For a type the server knows and this build does not yet: drawn, just not told apart. */

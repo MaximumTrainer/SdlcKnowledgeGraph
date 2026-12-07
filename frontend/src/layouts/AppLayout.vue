@@ -60,6 +60,7 @@ onMounted(() => {
           <router-link to="/connectors" class="header-link">Connectors</router-link>
           <router-link to="/sync-runs" class="header-link">Sync runs</router-link>
           <router-link to="/links/candidates" class="header-link">Links</router-link>
+          <router-link to="/review/proposals" class="header-link">Review</router-link>
           <router-link to="/admin/lifecycle" class="header-link">Lifecycle</router-link>
           <router-link to="/admin/policy" class="header-link">Policy</router-link>
           <template v-if="username">

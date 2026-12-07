@@ -34,7 +34,7 @@ const proposal = (id: string, overrides = {}) => ({
   proposedByKind: 'agent',
   confidence: 0.9,
   rationale: `declared in ${id}/build.gradle.kts`,
-  evidence: ['build.gradle.kts:42', 'https://github.com/acme/payments/pull/7'],
+  evidence: ['build.gradle.kts:42', `https://github.com/acme/${id}/pull/7`],
   createdAt: '2026-12-01T10:00:00Z',
   provenance: { sourceSystem: 'agent:copilot', sourceId: id, inferred: true, confidence: 0.9 },
   validation: { warnings: [] },
