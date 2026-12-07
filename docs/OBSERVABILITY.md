@@ -117,6 +117,11 @@ both halves of that.
 | `sdlc_context_pack_tokens` | | The estimated tokens of each pack's body, as a distribution summary (`_count`, `_sum`, `_max`), by the estimator the manifest names. |
 | `sdlc_context_pack_excluded_total` | `reason` | Nodes packs left out: `below_confidence` (a best path less sure than asked), `policy` (hidden from the caller) or `budget` (no room). |
 | `sdlc_agent_queries_total` | `surface`, `name`, `kind`, `outcome` | Questions agents asked ([AGENTS.md](AGENTS.md)). `surface` is `mcp` or `graphql` (the agent query API); `name` is a tool's or a persisted query's name, or `unknown` for an id that names no persisted query, so its cardinality is fixed; `kind` is the caller's; `outcome` is `ok` or a refusal's kind: `invalid`, `unauthenticated`, `forbidden`, `not_found`, `conflict`, `rate_limited`, `unavailable` or `error`. A persisted query refused by the policy is refused before it reaches the endpoint, so it is counted by `sdlc_authz_decisions_total` instead. Each is also logged as `agent.query`, without its variables or arguments. |
+| `sdlc_changefeed_sequence` | | The change log's latest sequence ([ADR-0023](adr/0023-the-change-feed-is-logged-in-the-write-transaction.md)), read from the database at each scrape (the last value read, if it cannot be). Its rate is the rate of changes to the graph. |
+| `sdlc_changefeed_stream_clients` | | Clients following `/api/v1/changes/stream` now. |
+| `sdlc_changefeed_lag_seconds` | | How long the oldest event any live webhook subscription has yet to receive has waited; 0 when every one has caught up. No subscription label, so its cardinality is fixed: `GET /api/v1/subscriptions/{id}/deliveries` says which. |
+| `sdlc_changefeed_deliveries_total` | `outcome` | Webhook batches posted, `delivered` (a 2xx) or `failed` (anything else, or no answer). |
+| `sdlc_changefeed_deadletters_total` | | Subscriptions given up on: failed too often in a row, or fallen behind the log. Each is also logged as `changefeed.subscription.deadlettered`. |
 
 `type` is always a type the ontology declares, because an undeclared one is refused before anything
 is counted, so the label's cardinality is the size of the ontology. A refusal the store is designed
@@ -206,6 +211,12 @@ LIFECYCLE_ARCHIVE_ENABLED=true LIFECYCLE_ARCHIVE_MODE=purge   # write it, then d
 
 (`fly secrets set` or `[env]` in `fly.toml` on Fly; neither the dogfood nor compose sets any of them.)
 On Fly the directory must be on a volume, or the file is lost with the machine.
+
+A purge also trims the change log ([ADR-0023](adr/0023-the-change-feed-is-logged-in-the-write-transaction.md)):
+events older than `changefeed.retention` (`CHANGEFEED_RETENTION`, default `P30D`) are deleted, the
+log's oldest sequence moves past them, and the run's result says how many (`changeEventsTrimmed`,
+null when it trimmed nothing because it was not a purge). It logs `changefeed.trimmed`. A client
+whose cursor is now older than the log is told so (`410`) rather than skipped forward.
 
 Each run logs `lifecycle.archive.finished` with the mode, whether it was a dry run, the cutoff and the
 node and edge counts; a scheduled run that fails logs `lifecycle.archive.failed` and is retried on the

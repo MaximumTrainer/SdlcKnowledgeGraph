@@ -394,7 +394,13 @@ question. These nine are what the two target questions need:
 `SyncRun`, `ConnectorState`, `Ontology` and `ServicePrincipal` (a connector or agent registered as
 a principal of its own, [AUTH](AUTH.md)) also exist as nodes, but they describe the graph itself
 rather than the software, so they do not count against the nine. The registry marks them
-`meta: true`. `GET /api/v1/ontology` serves the flag with every node type, and the web interface
+`meta: true`. 1.11.0 adds two more: `ChangeEvent` (restricted), one entry in the change log, and
+`Subscription` (confidential), a webhook on it
+([ADR-0023](adr/0023-the-change-feed-is-logged-in-the-write-transaction.md)). Both are written only
+by the change feed: the node API refuses to write them and names `/api/v1/changes` and
+`/api/v1/subscriptions` instead. A change to an ontology version is itself logged, as a
+`node.updated` on `Ontology:<version>`, so a client following the feed knows to read the ontology
+again. `GET /api/v1/ontology` serves the flag with every node type, and the web interface
 leaves meta types out of its navigation; they can still be opened by their URL.
 
 Person, Policy, Incident, ChangeRequest and Requirement arrive with the M2 and M3 connectors that
@@ -648,6 +654,13 @@ the time of that write.
 A fact's validity says *whether* it held; its history says *what* it said while it held
 ([#33](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/33),
 [ADR-0014](adr/0014-data-lifecycle.md)).
+
+**Changes.** Every write that changes a node or an edge is also logged, in the same transaction, as
+a change event with a gap-free sequence, naming the properties that changed but not their values.
+A client follows the log from a cursor, as a page, a stream or webhooks
+([#76](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/76),
+[ADAPTERS.md](ADAPTERS.md#outbound-the-change-feed)). The archive's purge trims events older than
+`changefeed.retention` (30 days).
 
 **Versions.** When a write changes a node's registry properties, the values it replaces are kept as a
 `NodeVersion`: a meta node holding the earlier values and provenance, with `versionOf` (the node's id),

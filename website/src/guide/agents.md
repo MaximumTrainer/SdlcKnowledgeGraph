@@ -115,6 +115,7 @@ Run from source, the API answers on `http://localhost:8080/mcp` too.
 | `who_owns` | The teams that own a node, and the path that says so | `GET /api/v1/graph/owners` |
 | `why_deploy_failed` | A failed deployment's lineage and what changed since the last success | `GET /api/v1/graph/why-failed` |
 | `context_pack` | The facts around one or more nodes, ranked, cut to a token budget and written as cited Markdown for a prompt ([#79](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/79), [#96](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/96)); see [Context packs](#context-packs) | `POST /api/v1/context-pack` |
+| `watch_changes` | The graph's changes after a cursor, in order, and the cursor to ask from next ([#76](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/76)); see [Following changes](#following-changes) | `GET /api/v1/changes` |
 | `evaluate_policy` | Whether the agent-actions policy allows an action, such as rollback, on the facts given | `POST /api/v1/policy/evaluate` |
 | `upsert_<Type>` | Creates a node of the type, or replaces the properties of the one at its key | `POST /api/v1/nodes/{type}`, then `PUT .../by-key` on 409 |
 
@@ -276,6 +277,30 @@ the ontology's, cut to the terms the pack uses. The whole context is at
 | `contextpack.candidate-limit` | `CONTEXTPACK_CANDIDATE_LIMIT` | `5000` |
 | `contextpack.tokenizer` | `CONTEXTPACK_TOKENIZER` | `heuristic` (or `cl100k`) |
 
+## Following changes
+
+An agent that acts on the graph over time, rather than once, can ask what has changed instead of
+reading everything again. `watch_changes` answers a page of the change log
+([ADR-0023](/adr/0023-the-change-feed-is-logged-in-the-write-transaction)): each change after a
+cursor, in order, with what changed and how, the names of the properties that changed (never their
+values) and who changed it, and `nextCursor`. It sees only what the agent may read.
+
+The loop is to keep one number:
+
+1. Call `watch_changes` with no cursor (or with `types` and `keyPrefix` to narrow it). Keep
+   `nextCursor`.
+2. Act on the changes that matter, reading a node with `get_node` when its new values are needed.
+3. Call again with `cursor` set to the kept `nextCursor`, and keep the new one. An empty page still
+   moves the cursor on.
+4. If the call fails with `cursor_expired: resync from N`, the log no longer holds what the agent
+   missed: read what it needs afresh, then carry on from the `latestSequence` of a fresh call with
+   no cursor.
+
+`watch_changes` is a poll. A program that wants changes pushed can follow
+`GET /api/v1/changes/stream` as Server-Sent Events, which takes the same token and filters
+([Adapters](/guide/adapters#outbound-the-change-feed)). An agent may not create webhook
+subscriptions.
+
 ## The agent query API
 
 `GET /api/v1/agent/queries` lists the persisted queries, with the id to send, what each answers and
@@ -306,7 +331,7 @@ The answer is GraphQL's own, with `extensions.meta`:
 {
   "persistedQueryId": "6f86b1c2...",
   "persistedQueryName": "blastRadius",
-  "policyRevision": "sdlc-authz-1.1.0",
+  "policyRevision": "sdlc-authz-1.2.0",
   "freshness": {"github": 90, "servicenow": null},
   "truncatedByPolicy": 0,
   "truncatedByLimit": 0
