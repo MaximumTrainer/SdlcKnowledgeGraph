@@ -1,0 +1,10 @@
+# A repository asked for by its id comes back, and only it.
+id: q-find-node-payments-repo
+query: findNode
+variables:
+  id: "Repository:github.com/acme/payments"
+fixtures: [core]
+expected:
+  nodes:
+    - "Repository:github.com/acme/payments"
+tags: [find-node, github]

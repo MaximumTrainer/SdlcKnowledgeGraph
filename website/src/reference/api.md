@@ -27,6 +27,8 @@ thing interactively at `/swagger-ui.html`.
 | `DELETE` | `/api/v1/edges` | Remove a relationship, addressed by its exact triple | 200 |
 | `GET` | `/api/v1/edges` | Every relationship touching a node, under the name this end sees, now or as of an instant (#93) | 200 |
 | `POST` | `/api/v1/edges` | State a relationship between two existing nodes, as manual or as a source the caller's scopes allow | 200 |
+| `GET` | `/api/v1/eval/latest` | The latest published evaluation report | 200 |
+| `GET` | `/api/v1/eval/runs` | The published evaluation runs, newest first | 200 |
 | `GET` | `/api/v1/freshness` | Each source's last successful sync and its lag against the source's freshness window | 200 |
 | `GET` | `/api/v1/graph/agent-activity` | The decisions that acted on or cited a node, newest first | 200 |
 | `GET` | `/api/v1/graph/cloud-resources` | Cloud resources owned by a repository | 200 |

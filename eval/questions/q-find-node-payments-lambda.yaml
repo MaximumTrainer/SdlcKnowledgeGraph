@@ -1,0 +1,10 @@
+# A cloud resource whose key holds colons is found by its full id.
+id: q-find-node-payments-lambda
+query: findNode
+variables:
+  id: "CloudResource:aws:arn:aws:lambda:eu-west-1:111111111111:function:payments-api"
+fixtures: [core, aws-prod]
+expected:
+  nodes:
+    - "CloudResource:aws:arn:aws:lambda:eu-west-1:111111111111:function:payments-api"
+tags: [find-node, aws]

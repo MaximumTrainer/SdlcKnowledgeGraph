@@ -261,6 +261,20 @@ object LogEvents {
     ) =
         EventLog.emit("proposal.decided", Level.INFO, "proposal decided", mapOf("proposal" to proposal, "targetKey" to targetKey, "decision" to decision, "by" to by), security = true)
 
+    /** The answer-quality harness published a run (#32). Names the run, the commit it evaluated and whether it passed. */
+    fun evalRunRecorded(
+        run: String,
+        gitSha: String,
+        passed: Boolean,
+    ) =
+        EventLog.emit("eval.run.recorded", Level.INFO, "eval run recorded", mapOf("run" to run, "gitSha" to gitSha, "passed" to passed))
+
+    /** The latest published eval run could not be read to refresh sdlc_eval_score (#32); the gauges keep their values. */
+    fun evalMetricsFailed(
+        error: String,
+    ) =
+        EventLog.emit("eval.metrics.failed", Level.WARN, "eval scores could not be read", mapOf("error" to error))
+
     /** An agent or service started a run in the decision ledger (#78). Names the run, the agent and its host, never the goal. */
     fun agentRunStarted(
         run: String,

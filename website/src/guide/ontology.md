@@ -412,7 +412,10 @@ again. 1.12.0 declares the facts a derived lifecycle event adds to a `ChangeEven
 the rejection it reopens; see [Proposals](#proposals). 1.14.0 adds `AgentRun` and `Decision`, what
 agents did and why, with `HAS_DECISION`, `ACTED_ON`, `CITES` and `OUTCOME_OF`, and an optional
 `decisionRef` on Deployment, PullRequest, Incident and Proposal; see
-[The decision ledger](#the-decision-ledger). `GET /api/v1/ontology` serves the flag with every node type, and the web interface
+[The decision ledger](#the-decision-ledger). 1.15.0 adds `EvalRun`, one published run of the
+answer-quality harness with its scores and report
+([#32](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/32), [ADR-0027](/adr/0027-answer-quality-is-scored-against-golden-questions)).
+`GET /api/v1/ontology` serves the flag with every node type, and the web interface
 leaves meta types out of its navigation; they can still be opened by their URL.
 
 Person, Policy, Incident, ChangeRequest and Requirement arrive with the M2 and M3 connectors that

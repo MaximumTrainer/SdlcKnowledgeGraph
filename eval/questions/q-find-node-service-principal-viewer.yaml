@@ -1,0 +1,13 @@
+# Policy-filtered: a viewer is cleared for internal types only, so a service principal (restricted)
+# is hidden from them. The expectation is the filtered one: nothing, and the key must never leak.
+id: q-find-node-service-principal-viewer
+query: findNode
+variables:
+  id: "ServicePrincipal:deploy-bot"
+fixtures: [core]
+subject: { kind: user, roles: [viewer] }
+expected:
+  nodes: []
+  forbidden:
+    - "ServicePrincipal:deploy-bot"
+tags: [find-node, policy]

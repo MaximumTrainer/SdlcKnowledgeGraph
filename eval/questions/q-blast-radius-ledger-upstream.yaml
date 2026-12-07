@@ -1,0 +1,17 @@
+# Upstream: what a change reaching the ledger comes from. The ledger depends on payments, which
+# depends on the shared library. Nothing it owns is upstream of it.
+id: q-blast-radius-ledger-upstream
+query: blastRadius
+variables:
+  nodeId: "Repository:github.com/acme/ledger"
+  depth: 2
+  minConfidence: 0.5
+  direction: "UPSTREAM"
+fixtures: [core, aws-prod]
+expected:
+  nodes:
+    - "Repository:github.com/acme/payments"
+    - "Repository:github.com/acme/shared-lib"
+  forbidden:
+    - "CloudResource:aws:arn:aws:dynamodb:eu-west-1:111111111111:table/ledger"
+tags: [blast-radius, upstream]

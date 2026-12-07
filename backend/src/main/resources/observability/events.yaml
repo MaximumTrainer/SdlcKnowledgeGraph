@@ -287,6 +287,21 @@ events:
       - { name: targetKey, type: string }
       - { name: decision, type: string }
       - { name: by, type: string }
+  # The answer-quality harness (#32, ADR-0027)
+  - name: eval.run.recorded
+    level: INFO
+    message: eval run recorded
+    description: The answer-quality harness published a run (#32). Names the run, the commit it evaluated and whether it passed.
+    fields:
+      - { name: run, type: string }
+      - { name: gitSha, type: string }
+      - { name: passed, type: boolean }
+  - name: eval.metrics.failed
+    level: WARN
+    message: eval scores could not be read
+    description: The latest published eval run could not be read to refresh sdlc_eval_score (#32); the gauges keep their values.
+    fields:
+      - { name: error, type: string }
   # The agent decision ledger (#78)
   - name: agent.run.started
     level: INFO

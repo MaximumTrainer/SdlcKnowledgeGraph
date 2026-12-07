@@ -1,0 +1,18 @@
+# web's first production deployment failed: there is no earlier success to compare with, and
+# every earlier deployment of what it depends on, directly (payments) or not (shared-lib), counts.
+id: q-why-deploy-failed-web-first-deploy
+query: whyDeployFailed
+variables:
+  deploymentId: "Deployment:web-production-1"
+fixtures: [core, incidents]
+expected:
+  nodes:
+    - "Artifact:ghcr.io/acme/web@sha256:d4d4"
+    - "Repository:github.com/acme/web"
+    - "Environment:production"
+    - "Deployment:payments-production-1"
+    - "Deployment:payments-production-2"
+    - "Deployment:shared-lib-production-1"
+    - "reason:NO_PRECEDING_SUCCESS"
+    - "reason:DEPENDENCY_CHANGED"
+tags: [why-deploy-failed, deployments]

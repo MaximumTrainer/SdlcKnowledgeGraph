@@ -1,0 +1,32 @@
+# Production on Azure (#32): the web storefront's app service, billing's database, and a storage
+# account the link engine guessed billing owns from its name, at 0.45: below the default minConfidence.
+nodes:
+  - type: CloudResource
+    key: "azure:/subscriptions/0000/resourceGroups/web/providers/Microsoft.Web/sites/web-storefront"
+    props: { provider: azure, resourceId: "/subscriptions/0000/resourceGroups/web/providers/Microsoft.Web/sites/web-storefront", resourceType: app-service, name: web-storefront, region: westeurope }
+    provenance: { source: manual }
+  - type: CloudResource
+    key: "azure:/subscriptions/0000/resourceGroups/billing/providers/Microsoft.Sql/servers/billing-db"
+    props: { provider: azure, resourceId: "/subscriptions/0000/resourceGroups/billing/providers/Microsoft.Sql/servers/billing-db", resourceType: sql-server, name: billing-db, region: westeurope }
+    provenance: { source: manual }
+  - type: CloudResource
+    key: "azure:/subscriptions/0000/resourceGroups/shared/providers/Microsoft.Storage/storageAccounts/billingexports"
+    props: { provider: azure, resourceId: "/subscriptions/0000/resourceGroups/shared/providers/Microsoft.Storage/storageAccounts/billingexports", resourceType: storage-account, name: billingexports, region: westeurope }
+    provenance: { source: manual }
+
+edges:
+  - type: OWNS_RESOURCE
+    from: "Repository:github.com/acme/web"
+    to: "CloudResource:azure:/subscriptions/0000/resourceGroups/web/providers/Microsoft.Web/sites/web-storefront"
+    props: { rule: iac }
+    provenance: { source: link-engine, confidence: 0.85, inferred: true }
+  - type: OWNS_RESOURCE
+    from: "Repository:github.com/acme/billing"
+    to: "CloudResource:azure:/subscriptions/0000/resourceGroups/billing/providers/Microsoft.Sql/servers/billing-db"
+    props: { rule: manual }
+    provenance: { source: manual }
+  - type: OWNS_RESOURCE
+    from: "Repository:github.com/acme/billing"
+    to: "CloudResource:azure:/subscriptions/0000/resourceGroups/shared/providers/Microsoft.Storage/storageAccounts/billingexports"
+    props: { rule: naming }
+    provenance: { source: link-engine, confidence: 0.45, inferred: true }

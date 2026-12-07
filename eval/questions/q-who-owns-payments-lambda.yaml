@@ -1,0 +1,17 @@
+# A resource with no owner of its own is owned by whoever owns the repository that owns it:
+# payments-team, through the inferred OWNS_RESOURCE and payments' OWNED_BY. billing's dependency on
+# the Lambda says nothing about who owns it.
+id: q-who-owns-payments-lambda
+query: whoOwns
+variables:
+  nodeId: "CloudResource:aws:arn:aws:lambda:eu-west-1:111111111111:function:payments-api"
+fixtures: [core, aws-prod]
+expected:
+  nodes:
+    - "Team:payments-team"
+  edges:
+    - { type: OWNS_RESOURCE, from: "Repository:github.com/acme/payments", to: "CloudResource:aws:arn:aws:lambda:eu-west-1:111111111111:function:payments-api" }
+    - { type: OWNED_BY, from: "Repository:github.com/acme/payments", to: "Team:payments-team" }
+  forbidden:
+    - "Team:billing-team"
+tags: [who-owns, aws, inherited]

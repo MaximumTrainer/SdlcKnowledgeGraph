@@ -75,6 +75,11 @@ class Neo4jSchemaInitializer(
             .query("CREATE INDEX decision_ref IF NOT EXISTS FOR (n:Decision) ON (n.decisionRef)")
             .run()
 
+        // The latest evaluation run is the one that ran last (#32).
+        neo4jClient
+            .query("CREATE INDEX evalrun_run_at IF NOT EXISTS FOR (n:EvalRun) ON (n.runAt)")
+            .run()
+
         LogEvents.ontologyConstraintsEnsured(registry.allNodeTypes().size)
     }
 }

@@ -4,7 +4,7 @@
 # Ontology reference
 
 Every type the graph may contain, as declared by the registry. This page describes ontology
-**v1.14.0**. It is generated, so a type added to the registry appears here without
+**v1.15.0**. It is generated, so a type added to the registry appears here without
 anyone writing a page for it.
 
 ## Node types
@@ -923,6 +923,45 @@ Example:
   "rationale": "1 dependent, confidence 0.95",
   "decidedAt": "2026-12-01T10:05:00Z",
   "decisionRef": "3f2e1d0c-9b8a-4766-8544-332211009988"
+}
+```
+
+### EvalRun
+
+One published run of the answer-quality harness, scored against the golden questions.
+
+Identity: `id`
+
+Answers:
+
+- How well does the graph answer agents' questions at this build?
+- Which query type got worse, and since when?
+
+| Property | Type | Required | Description | Example |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes | The run's id, as the eval API names it | `0f3c2b1a-9d8e-4f7a-8b6c-5d4e3f2a1b0c` |
+| `runAt` | `instant` | yes | When the harness ran the golden questions | `2026-12-01T10:00:00Z` |
+| `gitSha` | `string` | yes | The commit the harness evaluated | `9fceb02d0ae598e95dc970b74767f19372d61af8` |
+| `ontologyVersion` | `string`, format `semver` | yes | The ontology version the evaluated build shipped | `1.15.0` |
+| `policyRevision` | `string` | yes | The authorisation policy revision the evaluated build shipped | `sdlc-authz-1.4.0` |
+| `passed` | `boolean` | yes | Whether every question and query type met its threshold and nothing regressed | `true` |
+| `overall` | `string` | yes | The macro-averaged scores over every question, by metric, as JSON | `{"precision":1.0,"recall":1.0,"f1":1.0}` |
+| `byType` | `string` | yes | The macro-averaged scores of each persisted query, by metric, as JSON | `{"blastRadius":{"precision":1.0,"recall":1.0}}` |
+| `report` | `string` | yes | The whole report the harness wrote, every question with what it missed, as JSON | `{"passed":true}` |
+
+Example:
+
+```json
+{
+  "id": "0f3c2b1a-9d8e-4f7a-8b6c-5d4e3f2a1b0c",
+  "runAt": "2026-12-01T10:00:00Z",
+  "gitSha": "9fceb02d0ae598e95dc970b74767f19372d61af8",
+  "ontologyVersion": "1.15.0",
+  "policyRevision": "sdlc-authz-1.4.0",
+  "passed": true,
+  "overall": "{\"precision\":1.0,\"recall\":1.0,\"f1\":1.0}",
+  "byType": "{\"blastRadius\":{\"precision\":1.0,\"recall\":1.0}}",
+  "report": "{\"passed\":true}"
 }
 ```
 

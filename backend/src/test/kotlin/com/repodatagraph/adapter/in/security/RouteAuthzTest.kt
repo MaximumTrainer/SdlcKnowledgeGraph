@@ -130,6 +130,9 @@ class RouteAuthzTest {
         assertEquals(true, resource("GET", "/api/v1/sync-runs").filtered, "holds nothing labelled")
         assertEquals(true, resource("GET", "/api/v1/lifecycle").filtered, "holds nothing labelled")
         assertEquals(true, resource("GET", "/api/v1/freshness").filtered, "holds nothing labelled")
+        // The answer-quality reports name fixture nodes, never the graph's own (#32).
+        assertEquals(true, resource("GET", "/api/v1/eval/latest").filtered, "holds nothing labelled")
+        assertEquals(true, resource("GET", "/api/v1/eval/runs").filtered, "holds nothing labelled")
         assertEquals(false, resource("POST", "/api/v1/impact").filtered)
         // A context pack filters its own candidates before it ranks them (#79, FR9).
         assertEquals(true, resource("POST", "/api/v1/context-pack").filtered)

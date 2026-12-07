@@ -34,3 +34,4 @@ record, not an edit to the old one.
 | [0024](./0024-derived-lifecycle-events-are-published-by-the-graph) | Derived lifecycle events are published by the graph, not recomputed by consumers | Accepted |
 | [0025](./0025-agents-propose-facts-and-people-decide) | Agents propose facts, and people decide them | Accepted |
 | [0026](./0026-agents-record-what-they-did-in-a-decision-ledger) | Agents record what they did in a decision ledger | Accepted |
+| [0027](./0027-answer-quality-is-scored-against-golden-questions) | Answer quality is scored against golden questions | Accepted |

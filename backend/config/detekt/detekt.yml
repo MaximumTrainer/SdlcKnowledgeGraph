@@ -15,6 +15,8 @@ style:
       - '**/integrationTest/**'
       - '**/acceptanceTest/**'
       - '**/contractTest/**'
+      - '**/evalTest/**'
+      - '**/evalHarness/**'
   UnusedPrivateMember:
     active: true
   WildcardImport:
@@ -38,6 +40,7 @@ complexity:
       - '**/integrationTest/**'
       - '**/acceptanceTest/**'
       - '**/contractTest/**'
+      - '**/evalTest/**'
 
 exceptions:
   SwallowedException:

@@ -1,0 +1,12 @@
+# A repository with an owner of its own is owned by that team, through that one edge.
+id: q-who-owns-payments
+query: whoOwns
+variables:
+  nodeId: "Repository:github.com/acme/payments"
+fixtures: [core]
+expected:
+  nodes:
+    - "Team:payments-team"
+  edges:
+    - { type: OWNED_BY, from: "Repository:github.com/acme/payments", to: "Team:payments-team" }
+tags: [who-owns, github]

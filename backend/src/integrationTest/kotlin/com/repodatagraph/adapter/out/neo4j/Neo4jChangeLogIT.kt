@@ -8,11 +8,13 @@ import com.repodatagraph.domain.model.GraphNode
 import com.repodatagraph.domain.model.NodeKey
 import com.repodatagraph.domain.model.Provenance
 import com.repodatagraph.domain.port.out.ChangeLog
+import com.repodatagraph.domain.port.out.DerivedEventLog
 import com.repodatagraph.domain.port.out.FactLifecycle
 import com.repodatagraph.domain.port.out.GraphStore
 import com.repodatagraph.domain.port.out.OntologyStateStore
 import com.repodatagraph.support.Neo4jTestcontainersConfig
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
@@ -31,7 +33,10 @@ import java.util.concurrent.TimeUnit
  * changed nothing; a gap-free sequence however many writers race for it; and no write without its
  * event - a write whose event cannot be recorded is not made.
  *
- * Each test works under names of its own and reads only the events about them.
+ * Each test works under names of its own and reads only the events about them. The context is shared
+ * with the other Neo4j suites, whose deployments the background derivation (#89) turns into events
+ * on this same log some time after they were written; each test starts once derivation has caught up,
+ * so the only writer of the log while it runs is the test itself.
  */
 @SpringBootTest
 @Import(Neo4jTestcontainersConfig::class)
@@ -47,6 +52,9 @@ class Neo4jChangeLogIT {
 
     @Autowired
     private lateinit var ontologyState: OntologyStateStore
+
+    @Autowired
+    private lateinit var derivedEvents: DerivedEventLog
 
     @Autowired
     private lateinit var neo4jClient: Neo4jClient
@@ -76,6 +84,17 @@ class Neo4jChangeLogIT {
         changeLog.after(after, LIMIT).filter { it.targetKey.endsWith(suffix) || it.edge?.toId?.endsWith(suffix) == true }
 
     private fun latest(): Long = changeLog.head().latestSequence
+
+    @BeforeEach
+    fun derivationHasCaughtUp() {
+        val deadline = System.nanoTime() + DERIVATION_TIMEOUT.toNanos()
+        // Caught up when no event lies past where it has read; not the counter, which can sit past the
+        // last event when a sequence was taken and its write undone.
+        while (changeLog.after(derivedEvents.derivedThrough(), 1).isNotEmpty()) {
+            check(System.nanoTime() < deadline) { "derivation did not reach the head of the change log in $DERIVATION_TIMEOUT" }
+            Thread.sleep(POLL_MILLIS)
+        }
+    }
 
     @Test
     fun `creating a node logs node created, naming the properties it was given and who gave them`() {
@@ -198,7 +217,11 @@ class Neo4jChangeLogIT {
             assertThat(graphStore.findNode(key)).isNull()
         } finally {
             neo4jClient.query("MATCH (e:ChangeEvent { sequence: ${'$'}next }) DETACH DELETE e").bindAll(mapOf("next" to next)).run()
-            neo4jClient.query("MATCH (c:ChangeFeed) SET c.sequence = ${'$'}next").bindAll(mapOf("next" to next)).run()
+            // Past the sequence it took, and never back: a counter behind the log's events fails every write after.
+            neo4jClient
+                .query("MATCH (c:ChangeFeed) SET c.sequence = CASE WHEN c.sequence < ${'$'}next THEN ${'$'}next ELSE c.sequence END")
+                .bindAll(mapOf("next" to next))
+                .run()
         }
     }
 
@@ -261,5 +284,7 @@ class Neo4jChangeLogIT {
         const val LIMIT = 10_000
         const val WRITERS = 8
         const val WRITES = 40
+        val DERIVATION_TIMEOUT: Duration = Duration.ofSeconds(60)
+        const val POLL_MILLIS = 50L
     }
 }

@@ -1,0 +1,10 @@
+# The floors the golden set is held to (#32 FR4, docs/TESTING.md "Answer quality"). Each query type's
+# floors apply to its macro average and to each of its questions that names none of its own; a
+# question's own thresholds win. latencyP95Ms is the ceiling on every type's p95 latency, which a type
+# may set for itself. A forbidden node returned fails its question whatever it scored.
+blastRadius: { precision: 0.9, recall: 0.85 }
+whoOwns: { precision: 1.0, recall: 1.0 }
+whyDeployFailed: { recall: 0.8 }
+findNode: { precision: 0.8 }
+nodeNeighbourhood: { precision: 0.9, recall: 0.9 }
+latencyP95Ms: 1500

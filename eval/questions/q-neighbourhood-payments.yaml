@@ -1,0 +1,26 @@
+# Every relationship touching payments, both ways, each in its stored direction.
+id: q-neighbourhood-payments
+query: nodeNeighbourhood
+variables:
+  id: "Repository:github.com/acme/payments"
+fixtures: [core, aws-prod]
+expected:
+  nodes:
+    - "Team:payments-team"
+    - "Repository:github.com/acme/shared-lib"
+    - "Repository:github.com/acme/web"
+    - "Repository:github.com/acme/ledger"
+    - "Service:payments-api"
+    - "Pipeline:github-actions:github.com/acme/payments:.github/workflows/ci.yml"
+    - "CloudResource:aws:arn:aws:lambda:eu-west-1:111111111111:function:payments-api"
+    - "CloudResource:aws:arn:aws:s3:::acme-payments-receipts"
+  edges:
+    - { type: OWNED_BY, from: "Repository:github.com/acme/payments", to: "Team:payments-team" }
+    - { type: DEPENDS_ON, from: "Repository:github.com/acme/payments", to: "Repository:github.com/acme/shared-lib" }
+    - { type: DEPENDS_ON, from: "Repository:github.com/acme/web", to: "Repository:github.com/acme/payments" }
+    - { type: DEPENDS_ON, from: "Repository:github.com/acme/ledger", to: "Repository:github.com/acme/payments" }
+    - { type: PROVIDES, from: "Repository:github.com/acme/payments", to: "Service:payments-api" }
+    - { type: HAS_PIPELINE, from: "Repository:github.com/acme/payments", to: "Pipeline:github-actions:github.com/acme/payments:.github/workflows/ci.yml" }
+    - { type: OWNS_RESOURCE, from: "Repository:github.com/acme/payments", to: "CloudResource:aws:arn:aws:lambda:eu-west-1:111111111111:function:payments-api" }
+    - { type: OWNS_RESOURCE, from: "Repository:github.com/acme/payments", to: "CloudResource:aws:arn:aws:s3:::acme-payments-receipts" }
+tags: [neighbourhood, github, aws]

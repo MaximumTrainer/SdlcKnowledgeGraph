@@ -1,0 +1,7 @@
+# The acceptance suite's tiny golden set (#32): the shipped type floors, eval/thresholds.yaml's.
+blastRadius: { precision: 0.9, recall: 0.85 }
+whoOwns: { precision: 1.0, recall: 1.0 }
+whyDeployFailed: { recall: 0.8 }
+findNode: { precision: 0.8 }
+nodeNeighbourhood: { precision: 0.9, recall: 0.9 }
+latencyP95Ms: 1500

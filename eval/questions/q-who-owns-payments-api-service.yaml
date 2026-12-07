@@ -1,0 +1,13 @@
+# A service with no owner of its own is owned by the team that owns the repository providing it.
+id: q-who-owns-payments-api-service
+query: whoOwns
+variables:
+  nodeId: "Service:payments-api"
+fixtures: [core]
+expected:
+  nodes:
+    - "Team:payments-team"
+  edges:
+    - { type: PROVIDES, from: "Repository:github.com/acme/payments", to: "Service:payments-api" }
+    - { type: OWNED_BY, from: "Repository:github.com/acme/payments", to: "Team:payments-team" }
+tags: [who-owns, inherited]

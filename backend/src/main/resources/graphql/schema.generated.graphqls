@@ -979,6 +979,29 @@ type DecisionNode implements GraphNode {
   provenance: Provenance!
 }
 
+"""One published run of the answer-quality harness, scored against the golden questions."""
+type EvalRunNode implements GraphNode {
+  id: ID!
+  key: String!
+  """When the harness ran the golden questions"""
+  runAt: String!
+  """The commit the harness evaluated"""
+  gitSha: String!
+  """The ontology version the evaluated build shipped"""
+  ontologyVersion: String!
+  """The authorisation policy revision the evaluated build shipped"""
+  policyRevision: String!
+  """Whether every question and query type met its threshold and nothing regressed"""
+  passed: Boolean!
+  """The macro-averaged scores over every question, by metric, as JSON"""
+  overall: String!
+  """The macro-averaged scores of each persisted query, by metric, as JSON"""
+  byType: String!
+  """The whole report the harness wrote, every question with what it missed, as JSON"""
+  report: String!
+  provenance: Provenance!
+}
+
 enum EdgeType {
   OWNED_BY
   OWNS_RESOURCE

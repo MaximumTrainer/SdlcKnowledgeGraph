@@ -1,0 +1,13 @@
+# A viewer reads payments-team's neighbourhood through /graphql. The restricted service principal is
+# no part of the expectation, and must not come back.
+id: q-neighbourhood-viewer
+query: nodeNeighbourhood
+variables: { id: "Team:payments-team" }
+fixtures: [core, aws-prod]
+subject: { kind: user, roles: [viewer] }
+expected:
+  nodes: ["Repository:github.com/acme/payments"]
+  edges:
+    - { type: OWNED_BY, from: "Repository:github.com/acme/payments", to: "Team:payments-team" }
+  forbidden: ["ServicePrincipal:deploy-bot"]
+tags: [neighbourhood, policy]

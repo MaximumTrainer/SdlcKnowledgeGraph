@@ -1,0 +1,20 @@
+# A change to the shared library reaches the two repositories that depend on it, and in a second
+# hop everything a change to payments reaches in one.
+id: q-blast-radius-shared-lib
+query: blastRadius
+variables:
+  nodeId: "Repository:github.com/acme/shared-lib"
+  depth: 2
+  minConfidence: 0.5
+fixtures: [core, aws-prod, servicenow]
+expected:
+  nodes:
+    - "Repository:github.com/acme/payments"
+    - "Repository:github.com/acme/billing"
+    - "CloudResource:aws:arn:aws:lambda:eu-west-1:111111111111:function:payments-api"
+    - "CloudResource:aws:arn:aws:s3:::acme-payments-receipts"
+    - "Repository:github.com/acme/web"
+    - "Repository:github.com/acme/ledger"
+    - "Service:payments-api"
+    - "Pipeline:github-actions:github.com/acme/payments:.github/workflows/ci.yml"
+tags: [blast-radius, github]

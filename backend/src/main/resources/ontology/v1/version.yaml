@@ -57,4 +57,7 @@
 # proposal naming the decision by its correlation id); and decisionRef on the four outcome types. A
 # minor bump: nothing was renamed or removed, and no data needs a migration, since the ledger begins
 # empty and a node written before decisionRef names no decision.
-version: 1.14.0
+# 1.15.0 (#32) added EvalRun, one published run of the answer-quality harness with its scores and
+# report. A minor bump: nothing was renamed or removed, and no data needs a migration, since no run
+# has been published before.
+version: 1.15.0

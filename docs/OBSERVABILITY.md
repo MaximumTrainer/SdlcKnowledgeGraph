@@ -130,6 +130,7 @@ both halves of that.
 | `sdlc_agent_decisions_total` | `agent`, `kind` | Decisions recorded, by `act`, `abstain`, `propose` or `escalate`; logged as `agent.decision.recorded`. The action is free text, so it is logged, not a label. |
 | `sdlc_agent_outcomes_total` | `outcome_kind` | Outcomes linked to a decision: `deployment.failed`, `pr.merged`, ... Logged as `agent.outcome.linked`. The same outcome stated again is not counted again. |
 | `sdlc_agent_outcomes_unmatched_total` | | Outcomes that named a correlation id no decision holds: a mistyped trailer, or a decision recorded on another instance. |
+| `sdlc_eval_score` | `type`, `metric` | The latest published answer-quality run's scores ([ADR-0027](adr/0027-answer-quality-is-scored-against-golden-questions.md)): `metric` is `precision`, `recall`, `f1`, `weightedRecall` or an edge metric, `type` a persisted query or `overall`. Read from the newest `EvalRun` at startup, when a run is published (logged as `eval.run.recorded`) and every `eval.metrics-refresh` (5 minutes). No series until a run has been published. |
 
 `type` is always a type the ontology declares, because an undeclared one is refused before anything
 is counted, so the label's cardinality is the size of the ontology. A refusal the store is designed

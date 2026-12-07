@@ -1,0 +1,21 @@
+# payments' second production deployment failed: the commit changed since the last success, and
+# shared-lib was deployed to production in between. The lineage, the last success, the changed
+# dependency and both reasons must be named.
+id: q-why-deploy-failed-payments-production
+query: whyDeployFailed
+variables:
+  deploymentId: "Deployment:payments-production-2"
+fixtures: [core, incidents]
+expected:
+  nodes:
+    - "Artifact:ghcr.io/acme/payments@sha256:b2b2"
+    - "Repository:github.com/acme/payments"
+    - "Pipeline:github-actions:github.com/acme/payments:.github/workflows/ci.yml"
+    - "Environment:production"
+    - "Deployment:payments-production-1"
+    - "Deployment:shared-lib-production-1"
+    - "reason:COMMIT_CHANGED"
+    - "reason:DEPENDENCY_CHANGED"
+  forbidden:
+    - "Deployment:payments-staging-1"
+tags: [why-deploy-failed, deployments]

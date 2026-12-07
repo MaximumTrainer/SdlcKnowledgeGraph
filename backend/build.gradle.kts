@@ -278,6 +278,15 @@ tasks.named("check") { dependsOn(logEventDriftCheck) }
 // `.kt` files found in a source set's java source directories, so adding the directory is enough.
 val sharedTestSupport = "src/testSupport/kotlin"
 
+// The answer-quality harness (#32, ADR-0027): the loaders, the scorer, the thresholds, the baseline and
+// the runner. Compiled into the unit suite, which tests it without Spring or Docker, into the acceptance
+// suite, which runs it in-process against a tiny fixture set, and into evalTest, which runs the golden
+// set. Never into the application.
+val evalHarness = "src/evalHarness/kotlin"
+
+// The golden set itself: fixtures, questions, thresholds and the accepted baseline.
+val evalDirectory = rootDir.resolve("../eval")
+
 /**
  * Four suites, so that git hooks can run a fast gate on commit and the full gate on push
  * (see lefthook.yml and docs/TESTING.md):
@@ -290,12 +299,14 @@ testing {
     suites {
         val test by getting(JvmTestSuite::class) {
             useJUnitJupiter()
+            sources { java.srcDir(evalHarness) }
             targets.all {
                 testTask.configure {
                     // `./gradlew test -DupdateGolden=true` rewrites eval/golden/context-packs (#79),
                     // which a change to a renderer must commit with it.
                     systemProperty("updateGolden", providers.systemProperty("updateGolden").getOrElse("false"))
-                    inputs.files(fileTree(rootDir.resolve("../eval/golden"))).withPropertyName("goldenPacks")
+                    // eval/golden holds the context packs; the rest of eval/ is the golden set GoldenSetTest checks (#32).
+                    inputs.files(fileTree(rootDir.resolve("../eval"))).withPropertyName("goldenSet")
                 }
             }
         }
@@ -335,7 +346,10 @@ testing {
 
         val acceptanceTest by registering(JvmTestSuite::class) {
             useJUnitJupiter()
-            sources { java.srcDir(sharedTestSupport) }
+            sources {
+                java.srcDir(sharedTestSupport)
+                java.srcDir(evalHarness)
+            }
             dependencies {
                 implementation(project())
                 implementation("org.springframework.boot:spring-boot-starter-web")
@@ -359,8 +373,67 @@ testing {
                 implementation("io.cucumber:cucumber-spring:$cucumberVersion")
                 implementation("io.cucumber:cucumber-junit-platform-engine:$cucumberVersion")
                 implementation("org.junit.platform:junit-platform-suite")
+                // The eval harness reads its fixtures and questions as YAML (#32).
+                implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml")
             }
             targets.all { testTask.configure { shouldRunAfter(test, integrationTest) } }
+        }
+
+        /**
+         * The golden question set (#32, ADR-0027): boots the application on Testcontainers Neo4j, seeds
+         * eval/fixtures through the graph store, asks every eval/questions entry through the agent query
+         * API, and fails below eval/thresholds.yaml or on a regression from eval/baseline.json. Not part of
+         * `check`: CI's eval job runs it on its own. Reports land in build/reports/eval.
+         *
+         *   ./gradlew evalTest                                   run and score the golden set
+         *   ./gradlew evalTest -Deval.regression-tolerance=0.05  allow more drift from the baseline
+         *   ./gradlew evalTest -Deval.publish=true               also keep the report as the latest EvalRun
+         */
+        val evalTest by registering(JvmTestSuite::class) {
+            useJUnitJupiter()
+            sources {
+                java.srcDir(sharedTestSupport)
+                java.srcDir(evalHarness)
+            }
+            dependencies {
+                implementation(project())
+                implementation("org.springframework.boot:spring-boot-starter-web")
+                implementation("org.springframework.boot:spring-boot-starter-data-neo4j")
+                implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
+                implementation("org.springframework.boot:spring-boot-starter-test")
+                implementation("org.springframework.boot:spring-boot-testcontainers")
+                implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
+                implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml")
+                implementation("org.testcontainers:junit-jupiter")
+                implementation("org.testcontainers:neo4j")
+                // src/testSupport compiles against the fake GitHub, so every suite that shares it has it.
+                implementation("org.wiremock:wiremock-standalone:3.13.2")
+            }
+            targets.all {
+                testTask.configure {
+                    shouldRunAfter(test)
+                    systemProperty("eval.dir", evalDirectory.absolutePath)
+                    systemProperty(
+                        "eval.reports",
+                        layout.buildDirectory
+                            .dir("reports/eval")
+                            .get()
+                            .asFile.absolutePath,
+                    )
+                    listOf("eval.regression-tolerance", "eval.publish", "eval.updateBaseline", "eval.gitSha").forEach { name ->
+                        providers.systemProperty(name).orNull?.let { systemProperty(name, it) }
+                    }
+                    providers.environmentVariable("GITHUB_SHA").orNull?.let { systemProperty("eval.gitSha", it) }
+                    inputs.dir(evalDirectory).withPropertyName("goldenSet")
+                    // What it scores is the running application, so it never counts as up to date.
+                    outputs.upToDateWhen { false }
+                    // The failures are in the assertion; the scores are in build/reports/eval/report.md.
+                    testLogging {
+                        events("failed")
+                        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+                    }
+                }
+            }
         }
 
         val contractTest by registering(JvmTestSuite::class) {
@@ -415,6 +488,34 @@ val enumConformanceReport by tasks.registering(Test::class) {
     ignoreFailures = true
     outputs.upToDateWhen { false }
     testLogging { showStandardStreams = true }
+}
+
+/**
+ * `./gradlew updateEvalBaseline` (#32 FR6): runs the golden set and, when every question and type meets
+ * its threshold, rewrites eval/baseline.json from it instead of comparing with it. The new baseline is
+ * committed and reviewed like any other change.
+ */
+val updateEvalBaseline by tasks.registering(Test::class) {
+    group = "verification"
+    description = "Runs the golden question set and rewrites eval/baseline.json from its scores"
+    val suite = testing.suites.named<JvmTestSuite>("evalTest").get()
+    testClassesDirs = suite.sources.output.classesDirs
+    classpath = suite.sources.runtimeClasspath
+    useJUnitPlatform()
+    systemProperty("eval.dir", evalDirectory.absolutePath)
+    systemProperty(
+        "eval.reports",
+        layout.buildDirectory
+            .dir("reports/eval")
+            .get()
+            .asFile.absolutePath,
+    )
+    systemProperty("eval.updateBaseline", "true")
+    outputs.upToDateWhen { false }
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
 }
 
 val reportDataRequested = gradle.startParameter.taskRequests.any { request -> "--report-data" in request.args }

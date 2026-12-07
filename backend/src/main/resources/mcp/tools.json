@@ -1,5 +1,5 @@
 {
-  "ontologyVersion": "1.14.0",
+  "ontologyVersion": "1.15.0",
   "tools": [
     {
       "name": "describe_ontology",
@@ -57,7 +57,8 @@
               "Subscription",
               "Proposal",
               "AgentRun",
-              "Decision"
+              "Decision",
+              "EvalRun"
             ],
             "description": "Only nodes of this type"
           },
@@ -140,7 +141,8 @@
               "Subscription",
               "Proposal",
               "AgentRun",
-              "Decision"
+              "Decision",
+              "EvalRun"
             ],
             "description": "The node's type"
           },
@@ -313,7 +315,8 @@
                 "Subscription",
                 "Proposal",
                 "AgentRun",
-                "Decision"
+                "Decision",
+                "EvalRun"
               ]
             },
             "description": "Only to these node types"
@@ -542,7 +545,8 @@
                 "Subscription",
                 "Proposal",
                 "AgentRun",
-                "Decision"
+                "Decision",
+                "EvalRun"
               ]
             },
             "description": "Only reach these node types"
@@ -709,7 +713,8 @@
                 "Subscription",
                 "Proposal",
                 "AgentRun",
-                "Decision"
+                "Decision",
+                "EvalRun"
               ]
             },
             "description": "Only changes to these node types, and to edges touching them"

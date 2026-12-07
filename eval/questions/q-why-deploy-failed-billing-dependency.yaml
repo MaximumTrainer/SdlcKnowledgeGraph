@@ -1,0 +1,18 @@
+# billing failed at the commit that succeeded the day before: the commit did not change, so the
+# only reason is shared-lib's deployment in between.
+id: q-why-deploy-failed-billing-dependency
+query: whyDeployFailed
+variables:
+  deploymentId: "Deployment:billing-production-2"
+fixtures: [core, incidents]
+expected:
+  nodes:
+    - "Artifact:ghcr.io/acme/billing@sha256:e5e5"
+    - "Repository:github.com/acme/billing"
+    - "Environment:production"
+    - "Deployment:billing-production-1"
+    - "Deployment:shared-lib-production-1"
+    - "reason:DEPENDENCY_CHANGED"
+  forbidden:
+    - "reason:COMMIT_CHANGED"
+tags: [why-deploy-failed, deployments]

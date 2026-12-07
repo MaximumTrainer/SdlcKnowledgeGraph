@@ -1,0 +1,17 @@
+# Staging is its own window: the staging deployment succeeded, and production's deployments are no
+# part of its answer.
+id: q-why-deploy-failed-payments-staging
+query: whyDeployFailed
+variables:
+  deploymentId: "Deployment:payments-staging-1"
+fixtures: [core, incidents]
+expected:
+  nodes:
+    - "Artifact:ghcr.io/acme/payments@sha256:b2b2"
+    - "Repository:github.com/acme/payments"
+    - "Pipeline:github-actions:github.com/acme/payments:.github/workflows/ci.yml"
+    - "Environment:staging"
+  forbidden:
+    - "Deployment:payments-production-1"
+    - "Environment:production"
+tags: [why-deploy-failed, deployments]

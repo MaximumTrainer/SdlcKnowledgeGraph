@@ -1,0 +1,17 @@
+# What a change to payments reaches: the Lambda it owns (inferred, 0.95), the ServiceNow CI that
+# depends on the Lambda, and web, which depends on payments.
+id: q-blast-radius-payments-lambda
+query: blastRadius
+variables: { nodeId: "Repository:github.com/acme/payments", depth: 2, minConfidence: 0.5 }
+fixtures: [core, aws-prod]
+expected:
+  nodes:
+    - "CloudResource:aws:arn:aws:lambda:eu-west-1:1:function:payments-api"
+    - "ConfigurationItem:servicenow:sn:a1"
+    - "Repository:github.com/acme/web"
+  edges:
+    - { type: OWNS_RESOURCE, from: "Repository:github.com/acme/payments", to: "CloudResource:aws:arn:aws:lambda:eu-west-1:1:function:payments-api" }
+    - { type: DEPENDS_ON, from: "ConfigurationItem:servicenow:sn:a1", to: "CloudResource:aws:arn:aws:lambda:eu-west-1:1:function:payments-api" }
+    - { type: DEPENDS_ON, from: "Repository:github.com/acme/web", to: "Repository:github.com/acme/payments" }
+thresholds: { precision: 0.9, recall: 0.9 }
+tags: [blast-radius, aws]

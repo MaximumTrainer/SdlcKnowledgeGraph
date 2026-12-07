@@ -1,5 +1,5 @@
 {
-  "version": "1.14.0",
+  "version": "1.15.0",
   "types": {
     "Repository": { "sensitivity": "internal", "properties": {} },
     "Team": { "sensitivity": "internal", "properties": {"email": "confidential"} },
@@ -27,7 +27,8 @@
     "Subscription": { "sensitivity": "confidential", "properties": {} },
     "Proposal": { "sensitivity": "internal", "properties": {} },
     "AgentRun": { "sensitivity": "internal", "properties": {} },
-    "Decision": { "sensitivity": "internal", "properties": {} }
+    "Decision": { "sensitivity": "internal", "properties": {} },
+    "EvalRun": { "sensitivity": "internal", "properties": {} }
   },
   "edges": {
     "OWNED_BY": "internal",
