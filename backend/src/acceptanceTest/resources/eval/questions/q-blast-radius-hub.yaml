@@ -1,0 +1,19 @@
+# Ten repositories expected to be reached by a change to the hub; app-10 was never ingested, so the
+# answer finds nine: recall 0.9, above blastRadius' floor of 0.85.
+id: q-blast-radius-hub
+query: blastRadius
+variables: { nodeId: "Repository:github.com/acme/hub", depth: 1, minConfidence: 0.5 }
+fixtures: [core, dependents]
+expected:
+  nodes:
+    - "Repository:github.com/acme/app-1"
+    - "Repository:github.com/acme/app-2"
+    - "Repository:github.com/acme/app-3"
+    - "Repository:github.com/acme/app-4"
+    - "Repository:github.com/acme/app-5"
+    - "Repository:github.com/acme/app-6"
+    - "Repository:github.com/acme/app-7"
+    - "Repository:github.com/acme/app-8"
+    - "Repository:github.com/acme/app-9"
+    - "Repository:github.com/acme/app-10"
+tags: [blast-radius, regression]

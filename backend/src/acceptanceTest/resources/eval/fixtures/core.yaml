@@ -1,0 +1,12 @@
+# The tiny golden set's organisation (#32): payments, owned by payments-team, depended on by web, and
+# billing beside it; a registered pipeline's service principal, which a viewer may not see.
+nodes:
+  - { type: Team, key: platform-team, props: { name: platform-team }, provenance: { source: github } }
+  - { type: Team, key: payments-team, props: { name: payments-team }, provenance: { source: github } }
+  - { type: Repository, key: github.com/acme/payments, props: { host: github.com, org: acme, name: payments }, provenance: { source: github } }
+  - { type: Repository, key: github.com/acme/web, props: { host: github.com, org: acme, name: web }, provenance: { source: github } }
+  - { type: Repository, key: github.com/acme/billing, props: { host: github.com, org: acme, name: billing }, provenance: { source: github } }
+  - { type: ServicePrincipal, key: deploy-bot, props: { name: deploy-bot, ownedBy: payments-team, kind: service }, provenance: { source: manual } }
+edges:
+  - { type: OWNED_BY, from: github.com/acme/payments, to: payments-team, provenance: { source: github } }
+  - { type: DEPENDS_ON, from: github.com/acme/web, to: github.com/acme/payments, props: { kind: api }, provenance: { source: github } }

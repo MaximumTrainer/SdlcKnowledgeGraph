@@ -1,0 +1,23 @@
+# A hub library with nine repositories that depend on it (#32), for a blast radius whose recall
+# is a round 0.9 when the question also expects a tenth that was never ingested.
+nodes:
+  - { type: Repository, key: github.com/acme/hub, props: { host: github.com, org: acme, name: hub }, provenance: { source: github } }
+  - { type: Repository, key: github.com/acme/app-1, props: { host: github.com, org: acme, name: app-1 }, provenance: { source: github } }
+  - { type: Repository, key: github.com/acme/app-2, props: { host: github.com, org: acme, name: app-2 }, provenance: { source: github } }
+  - { type: Repository, key: github.com/acme/app-3, props: { host: github.com, org: acme, name: app-3 }, provenance: { source: github } }
+  - { type: Repository, key: github.com/acme/app-4, props: { host: github.com, org: acme, name: app-4 }, provenance: { source: github } }
+  - { type: Repository, key: github.com/acme/app-5, props: { host: github.com, org: acme, name: app-5 }, provenance: { source: github } }
+  - { type: Repository, key: github.com/acme/app-6, props: { host: github.com, org: acme, name: app-6 }, provenance: { source: github } }
+  - { type: Repository, key: github.com/acme/app-7, props: { host: github.com, org: acme, name: app-7 }, provenance: { source: github } }
+  - { type: Repository, key: github.com/acme/app-8, props: { host: github.com, org: acme, name: app-8 }, provenance: { source: github } }
+  - { type: Repository, key: github.com/acme/app-9, props: { host: github.com, org: acme, name: app-9 }, provenance: { source: github } }
+edges:
+  - { type: DEPENDS_ON, from: github.com/acme/app-1, to: github.com/acme/hub, props: { kind: library }, provenance: { source: github } }
+  - { type: DEPENDS_ON, from: github.com/acme/app-2, to: github.com/acme/hub, props: { kind: library }, provenance: { source: github } }
+  - { type: DEPENDS_ON, from: github.com/acme/app-3, to: github.com/acme/hub, props: { kind: library }, provenance: { source: github } }
+  - { type: DEPENDS_ON, from: github.com/acme/app-4, to: github.com/acme/hub, props: { kind: library }, provenance: { source: github } }
+  - { type: DEPENDS_ON, from: github.com/acme/app-5, to: github.com/acme/hub, props: { kind: library }, provenance: { source: github } }
+  - { type: DEPENDS_ON, from: github.com/acme/app-6, to: github.com/acme/hub, props: { kind: library }, provenance: { source: github } }
+  - { type: DEPENDS_ON, from: github.com/acme/app-7, to: github.com/acme/hub, props: { kind: library }, provenance: { source: github } }
+  - { type: DEPENDS_ON, from: github.com/acme/app-8, to: github.com/acme/hub, props: { kind: library }, provenance: { source: github } }
+  - { type: DEPENDS_ON, from: github.com/acme/app-9, to: github.com/acme/hub, props: { kind: library }, provenance: { source: github } }
