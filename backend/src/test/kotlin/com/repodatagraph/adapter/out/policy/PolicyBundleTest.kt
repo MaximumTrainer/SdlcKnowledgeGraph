@@ -24,7 +24,7 @@ class PolicyBundleTest {
         assertEquals(listOf<Byte>(0, 0x61, 0x73, 0x6d), bundle.wasm.take(4))
         assertTrue(bundle.data.contains("\"action_scopes\""), "data: ${bundle.data.take(200)}")
         assertTrue(bundle.data.contains("\"ontology\""), "the ontology's sensitivity labels are in the data")
-        assertEquals("sdlc-authz-1.2.0", bundle.revision)
+        assertEquals("sdlc-authz-1.3.0", bundle.revision)
         assertEquals("classpath:policy/bundle.tar.gz", bundle.source)
     }
 
@@ -37,7 +37,7 @@ class PolicyBundleTest {
 
         val bundle = PolicyBundle.fromFile(file)
 
-        assertEquals("sdlc-authz-1.2.0", bundle.revision)
+        assertEquals("sdlc-authz-1.3.0", bundle.revision)
         assertEquals(file.toString(), bundle.source)
     }
 

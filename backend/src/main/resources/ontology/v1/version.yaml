@@ -48,4 +48,7 @@
 # deployment, environment and tier a work_item or deployment event is about, and its id - and a
 # Subscription's ops and environmentTiers filters. A minor bump: nothing was renamed or removed,
 # and no data needs a migration, since an event logged before them is about no deployment.
-version: 1.12.0
+# 1.13.0 (#74) added Proposal, a node or relationship an agent proposes for a person to accept or
+# reject, and its PROPOSED_BY and SUPERSEDES relationships. A minor bump: nothing was renamed or
+# removed, and no data needs a migration, since the queue begins empty.
+version: 1.13.0

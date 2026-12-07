@@ -406,7 +406,10 @@ again. 1.12.0 declares the facts a derived lifecycle event adds to a `ChangeEven
 `workItemUri`, `changeSha`, `deploymentId`, `environmentKey`, `environmentTier`, `status`,
 `deployedAt`, `workItems`, `lineage`, `sourceId`, `causedBy`) and a `Subscription`'s `ops` and
 `environmentTiers` filters
-([ADR-0024](/adr/0024-derived-lifecycle-events-are-published-by-the-graph)). `GET /api/v1/ontology` serves the flag with every node type, and the web interface
+([ADR-0024](/adr/0024-derived-lifecycle-events-are-published-by-the-graph)). 1.13.0 adds
+`Proposal`, a node or relationship an agent proposes for a person to accept or reject, with
+`PROPOSED_BY` from a node to the proposal it was accepted from and `SUPERSEDES` from a proposal to
+the rejection it reopens; see [Proposals](#proposals). `GET /api/v1/ontology` serves the flag with every node type, and the web interface
 leaves meta types out of its navigation; they can still be opened by their URL.
 
 Person, Policy, Incident, ChangeRequest and Requirement arrive with the M2 and M3 connectors that
@@ -517,6 +520,27 @@ A run over the same evidence writes nothing but each owner's `resolvedAt`.
 2. Add the rule to `LinksConfig.linkRules`, with a confidence under `links.rules.<name>`.
 3. Add its name to the `rule` enums of `OWNS_RESOURCE` and `CANDIDATE_LINK` in `edges.yaml`, as a
    minor version.
+
+## Proposals
+
+An agent that infers a fact proposes it rather than writing it
+([#74](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/74), [ADR-0025](/adr/0025-agents-propose-facts-and-people-decide)). A
+`Proposal` holds any node or relationship the ontology allows, as `payload` JSON, with what it is
+about (`targetKey`: a node's id, or `TYPE:fromId>toId`), who proposed it, how sure they were
+(below 1), why and on what evidence. Its own provenance is the proposer's inference: `sourceSystem`
+`agent:<id>`, `inferred: true`, at the proposer's confidence.
+
+- It is validated as the direct write of its fact would be, and refused in the same words.
+- One fact has at most one pending proposal; a second is refused naming the first.
+- A rejection holds for `proposals.rejection-ttl` (90 days): the same fact proposed again is refused
+  with the curator's reason, unless forced with evidence the rejection did not weigh, which
+  `SUPERSEDES` it.
+- Accepting writes the fact as the curator's own word: `manual`, confidence 1.0, not inferred, with
+  the proposal's id as its `sourceId`; a node is linked `PROPOSED_BY` to the proposal.
+- A decision is logged on the change feed as `proposal.accepted` or `proposal.rejected`.
+
+The link engine's candidates are the queue's `CANDIDATE_LINK` proposals, decided through it as
+through the links page.
 
 ## Provenance
 

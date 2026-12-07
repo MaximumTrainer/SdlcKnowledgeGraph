@@ -232,6 +232,22 @@ Someone holding `graph:write` sees three more controls:
 
 Without a login, or with only `graph:read`, the page is read-only.
 
+### The review page
+
+**Review** in the header (`/review/proposals`) lists the facts agents propose and nobody has decided
+yet, oldest first ([#74](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/74), [Ontology](/guide/ontology#proposals)). Each row shows what
+the proposal asserts - a relationship's type and its two ends, or a node - who proposed it, a
+confidence bar, the agent's rationale and its evidence, a link where the evidence is one. **Type**
+narrows the list; `CANDIDATE_LINK` shows the link engine's candidates.
+
+Someone holding `graph:write` may decide:
+
+- **Accept** writes the fact as your own word: the relationship or node appears with source
+  `manual`, not inferred. The proposal leaves the list.
+- **Reject** asks why. The reason is kept, and an agent proposing the same fact again is told it.
+
+Without a login, or with only `graph:read`, the page is read-only. An agent may never decide.
+
 ### The lifecycle page
 
 **Lifecycle** in the header (`/admin/lifecycle`) shows how the graph keeps its data over time
@@ -593,6 +609,20 @@ needs `graph:read`. Every other request needs `graph:write` and is refused on a 
 | `POST /api/v1/links/candidates/{id}/reject` | The candidate, now `rejected`, with `rejectedBy` and `rejectedAt`. `404` and `409` as above |
 | `POST /api/v1/links/manual` `{resourceKey, repoKey}` | `201` with the manual owner. `404` if either end is missing, `409` if that manual link already stands |
 | `DELETE /api/v1/links/manual?resourceKey=&repoKey=` | `204`. The link is closed with `validTo`, not deleted. `404` if no manual link stands |
+
+### Proposals
+
+`/api/v1/proposals` is the review queue
+([ADR-0025](/adr/0025-agents-propose-facts-and-people-decide)). Reading it needs `graph:read`;
+proposing (`propose`) and deciding (`review`) need `graph:write`, and an agent may never decide.
+
+| Request | Result |
+| --- | --- |
+| `POST /api/v1/proposals[?force=true]` `{kind, payload: {type, props, fromId, toId}, confidence, rationale, evidence}` | `201` with the proposal, `pending` (or `accepted` by `auto` where auto-accept applies). `400` and `404` as the node or edge API would answer the fact; `400 {errors}` for a confidence of 1 or more, unbounded evidence, or a meta type. `409 {error: "proposal exists", existingId}`, `409 {error: "already asserted", id}` or `409 {error: "previously rejected", proposalId, reason}` |
+| `GET /api/v1/proposals?status=&type=&proposedBy=&cursor=&limit=` | `{items, nextCursor}`, oldest first. `proposedBy` is an id or `kind:id`. `type=CANDIDATE_LINK` lists the link engine's candidates |
+| `GET /api/v1/proposals/{id}` | The proposal. `404` for an unknown one, or one about a type the caller may not read |
+| `POST /api/v1/proposals/{id}/accept` | `200` with the proposal, `accepted`, and `created`: the node's `id`, or the `edge` written. `409 {error: "cannot apply", errors}` when an end was deleted since; `409 {error: "proposal decided", status}` |
+| `POST /api/v1/proposals/{id}/reject` `{reason}` | `200` with the proposal, `rejected`, and the reason. `400 {errors}` without a reason |
 
 ### Lifecycle
 

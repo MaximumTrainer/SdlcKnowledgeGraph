@@ -202,3 +202,25 @@ edges:
     # others above it.
     to: [Repository, Team, Service, Pipeline, Artifact, Deployment, Environment, CloudResource, ConfigurationItem, Library, IacFile, ChangeRequest, Incident, Change, PullRequest, ExternalWorkItem]
     inverse: PRODUCED_BY
+
+  # Which proposal a node came from (#74, ADR-0025). Written when a proposed node is accepted, so
+  # "what did this agent's proposals put in the graph" is one hop. A proposed relationship is traced
+  # by its provenance's sourceId, the proposal's id, since an edge cannot point at a node.
+  PROPOSED_BY:
+    description: A node was written by accepting this proposal.
+    # Every type a proposal may propose: the same list as PRODUCED's, which grows with the others.
+    from: [Repository, Team, Service, Pipeline, Artifact, Deployment, Environment, CloudResource, ConfigurationItem, Library, IacFile, ChangeRequest, Incident, Change, PullRequest, ExternalWorkItem]
+    to: [Proposal]
+    inverse: PROPOSED
+    impact: none
+    ownership: none
+
+  # A proposal that reopens a rejected one with new evidence (#74): the rejection is kept, marked
+  # superseded, and the new proposal points at it so a curator reads what was decided before.
+  SUPERSEDES:
+    description: A proposal reopens a rejected proposal of the same fact with new evidence.
+    from: [Proposal]
+    to: [Proposal]
+    inverse: SUPERSEDED_BY
+    impact: none
+    ownership: none

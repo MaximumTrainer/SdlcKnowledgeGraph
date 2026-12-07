@@ -1,5 +1,5 @@
 {
-  "version": "1.12.0",
+  "version": "1.13.0",
   "types": {
     "Repository": { "sensitivity": "internal", "properties": {} },
     "Team": { "sensitivity": "internal", "properties": {"email": "confidential"} },
@@ -24,7 +24,8 @@
     "OntologyMigration": { "sensitivity": "internal", "properties": {} },
     "ServicePrincipal": { "sensitivity": "restricted", "properties": {} },
     "ChangeEvent": { "sensitivity": "restricted", "properties": {} },
-    "Subscription": { "sensitivity": "confidential", "properties": {} }
+    "Subscription": { "sensitivity": "confidential", "properties": {} },
+    "Proposal": { "sensitivity": "internal", "properties": {} }
   },
   "edges": {
     "OWNED_BY": "internal",
@@ -45,6 +46,8 @@
     "CONTAINS": "internal",
     "IMPLEMENTS": "internal",
     "TRACKED_IN": "internal",
-    "PRODUCED": "internal"
+    "PRODUCED": "internal",
+    "PROPOSED_BY": "internal",
+    "SUPERSEDES": "internal"
   }
 }

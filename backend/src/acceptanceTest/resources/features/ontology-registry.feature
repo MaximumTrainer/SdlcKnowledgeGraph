@@ -7,7 +7,7 @@ Feature: Ontology registry
     Given the application is running
     When I GET "/api/v1/ontology"
     Then the response status is 200
-    And the ontology version is "1.12.0"
+    And the ontology version is "1.13.0"
     And the ontology declares the node types:
       | Repository        |
       | Team              |
@@ -33,6 +33,7 @@ Feature: Ontology registry
       | OntologyMigration |
       | ChangeEvent       |
       | Subscription      |
+      | Proposal          |
     And every edge type declares a non-empty inverse
 
   Scenario: An edge type states what it connects and how to traverse it backwards
@@ -43,7 +44,7 @@ Feature: Ontology registry
 
   Scenario: Types that describe the graph itself are marked, so a client can leave them out
     When I GET "/api/v1/ontology"
-    Then the meta node types are "Ontology, SyncRun, ConnectorState, ServicePrincipal, NodeVersion, OntologyMigration, ChangeEvent, Subscription"
+    Then the meta node types are "Ontology, SyncRun, ConnectorState, ServicePrincipal, NodeVersion, OntologyMigration, ChangeEvent, Subscription, Proposal"
     And every other node type is not meta
 
   Scenario: A known node type can be fetched on its own
@@ -67,4 +68,4 @@ Feature: Ontology registry
   Scenario: The graph records which ontology version built it
     Given the application is running
     When I count the Ontology nodes in the graph
-    Then there is exactly one Ontology node with version "1.12.0"
+    Then there is exactly one Ontology node with version "1.13.0"

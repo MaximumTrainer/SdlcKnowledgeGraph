@@ -8,6 +8,7 @@ import au.com.dius.pact.provider.junitsupport.loader.PactFolder
 import au.com.dius.pact.provider.spring.junit5.PactVerificationSpringProvider
 import com.repodatagraph.domain.ontology.OntologyRegistry
 import com.repodatagraph.domain.port.out.GraphStore
+import com.repodatagraph.domain.port.out.ProposalStore
 import com.repodatagraph.support.Neo4jTestcontainersConfig
 import com.repodatagraph.support.TestPrincipalConfig
 import org.apache.hc.core5.http.HttpRequest
@@ -49,7 +50,10 @@ class GraphApiContractTest {
     @Autowired
     private lateinit var registry: OntologyRegistry
 
-    private val states: ProviderStates by lazy { ProviderStates(graphStore, neo4jClient, registry.version) }
+    @Autowired
+    private lateinit var proposals: ProposalStore
+
+    private val states: ProviderStates by lazy { ProviderStates(graphStore, neo4jClient, registry.version, proposals) }
 
     @BeforeEach
     fun setTarget(context: PactVerificationContext) {
@@ -94,6 +98,9 @@ class GraphApiContractTest {
 
     @State(ProviderStates.PAYMENTS_HAS_A_NEIGHBOURHOOD)
     fun paymentsHasANeighbourhood() = states.paymentsHasANeighbourhood()
+
+    @State(ProviderStates.COPILOT_PROPOSED_A_DEPENDENCY)
+    fun copilotProposedADependency() = states.copilotProposedADependency()
 
     @State(ProviderStates.PENDING_NAMING_CANDIDATE)
     fun pendingNamingCandidate() = states.pendingNamingCandidate()

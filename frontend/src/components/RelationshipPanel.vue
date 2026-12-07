@@ -227,6 +227,13 @@ const remove = async (edge: EdgeView) => {
             <router-link :to="nodeRoute(edge.other.type, edge.other.key)">
               {{ edge.other.key }}
             </router-link>
+            <!-- Who stated it (#74): manual for a person's word, an accepted proposal's among them. -->
+            <span
+              class="source"
+              data-test="source-badge"
+              :title="`Stated by ${edge.provenance.sourceSystem}`"
+              >{{ edge.provenance.sourceSystem }}</span
+            >
             <!-- A link a rule inferred, never one a person or a system stated (#28). -->
             <span
               v-if="edge.provenance.inferred"
@@ -260,6 +267,14 @@ const remove = async (edge: EdgeView) => {
 </template>
 
 <style scoped>
+.source {
+  font-size: 0.7rem;
+  color: #4a5568;
+  background: #edf2f7;
+  border-radius: 999px;
+  padding: 0.05rem 0.4rem;
+  margin-left: 0.3rem;
+}
 .relationships {
   margin-top: 2rem;
   border-top: 1px solid #e2e8f0;

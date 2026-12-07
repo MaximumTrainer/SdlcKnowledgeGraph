@@ -42,6 +42,29 @@ class RouteAuthzTest {
     }
 
     @Test
+    fun `submitting a proposal is propose, and deciding one is review (#74)`() {
+        assertEquals(setOf(AuthzAction.PROPOSE), actions("POST", "/api/v1/proposals"))
+        assertEquals(setOf(AuthzAction.REVIEW), actions("POST", "/api/v1/proposals/6f1c3a52/accept"))
+        assertEquals(setOf(AuthzAction.REVIEW), actions("POST", "/api/v1/proposals/6f1c3a52/reject"))
+        assertEquals(setOf(AuthzAction.READ), actions("GET", "/api/v1/proposals"))
+        assertEquals(setOf(AuthzAction.READ), actions("GET", "/api/v1/proposals/6f1c3a52"))
+    }
+
+    @Test
+    fun `a proposal is a node of its own type, its reads filtered by what each proposes (#74)`() {
+        assertEquals(AuthzResource(ResourceKind.NODE, type = "Proposal", filtered = true), resource("GET", "/api/v1/proposals"))
+        assertEquals(
+            AuthzResource(ResourceKind.NODE, type = "Proposal", key = "6f1c3a52", filtered = true),
+            resource("GET", "/api/v1/proposals/6f1c3a52"),
+        )
+        assertEquals(AuthzResource(ResourceKind.NODE, type = "Proposal"), resource("POST", "/api/v1/proposals"))
+        assertEquals(
+            AuthzResource(ResourceKind.NODE, type = "Proposal", key = "6f1c3a52"),
+            resource("POST", "/api/v1/proposals/6f1c3a52/accept"),
+        )
+    }
+
+    @Test
     fun `a GraphQL document is asked about each thing it does`() {
         assertEquals(setOf(AuthzAction.QUERY), actions("POST", "/graphql", "{ repositories { id } }"))
         assertEquals(

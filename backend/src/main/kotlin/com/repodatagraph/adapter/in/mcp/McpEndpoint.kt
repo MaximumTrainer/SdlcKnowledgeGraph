@@ -8,11 +8,13 @@ import io.modelcontextprotocol.common.McpTransportContext
 import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapper
 import io.modelcontextprotocol.server.McpServer
 import io.modelcontextprotocol.server.McpStatelessServerFeatures
-import io.modelcontextprotocol.server.McpStatelessSyncServer
 import io.modelcontextprotocol.server.transport.HttpServletStatelessServerTransport
 import io.modelcontextprotocol.spec.McpSchema
+import jakarta.servlet.ServletRequest
+import jakarta.servlet.ServletResponse
 import jakarta.servlet.http.HttpServlet
 import jakarta.servlet.http.HttpServletRequest
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The MCP server (#31, #97, ADR-0021): JSON-RPC over the streamable HTTP transport, stateless, at
@@ -25,28 +27,34 @@ import jakarta.servlet.http.HttpServletRequest
  * them: no session, no stream to resume.
  */
 class McpEndpoint(
-    catalog: McpToolCatalog,
+    private val catalog: McpToolCatalog,
     private val calls: McpToolCalls,
     private val limiter: AgentRateLimiter,
     private val audit: AgentQueryAudit,
-    objectMapper: ObjectMapper,
-    version: String,
+    private val objectMapper: ObjectMapper,
+    private val version: String,
     private val callerOf: (HttpServletRequest) -> McpCaller,
 ) {
     private val jsonMapper = JacksonMcpJsonMapper(objectMapper)
-    private val transport: HttpServletStatelessServerTransport =
-        HttpServletStatelessServerTransport
-            .builder()
-            .jsonMapper(jsonMapper)
-            .messageEndpoint(PATH)
-            .contextExtractor { request -> McpTransportContext.create(mapOf(CALLER to callerOf(request))) }
-            .build()
 
-    /** The servlet to register at [PATH]. */
-    val servlet: HttpServlet get() = transport
+    /** The roles some tool needs (#74): a caller is served the tools the ones it holds open to it. */
+    private val gatingRoles = catalog.tools.mapNotNull { it.requiresRole }.toSet()
 
-    @Suppress("unused")
-    private val server: McpStatelessSyncServer =
+    /**
+     * One stateless server per set of gating roles a caller holds, each listing only the tools those
+     * roles open, so a tool a caller may not call is not offered to it. Built when first needed; with
+     * one gating role there are at most two.
+     */
+    private val servers = ConcurrentHashMap<Set<String>, HttpServletStatelessServerTransport>()
+
+    private val build: (Set<String>) -> HttpServletStatelessServerTransport = { held ->
+        val transport =
+            HttpServletStatelessServerTransport
+                .builder()
+                .jsonMapper(jsonMapper)
+                .messageEndpoint(PATH)
+                .contextExtractor { request -> McpTransportContext.create(mapOf(CALLER to callerOf(request))) }
+                .build()
         McpServer
             .sync(transport)
             .serverInfo(NAME, version)
@@ -56,9 +64,28 @@ class McpEndpoint(
                     .builder()
                     .tools(false)
                     .build(),
-            ).tools(catalog.tools.map { specification(it, objectMapper) })
+            ).tools(catalog.tools.filter { it.requiresRole == null || it.requiresRole in held }.map { specification(it, objectMapper) })
             .immediateExecution(true)
             .build()
+        transport
+    }
+
+    /** The servlet to register at [PATH]: each request is served by the server for its caller's roles. */
+    val servlet: HttpServlet =
+        object : HttpServlet() {
+            override fun service(
+                request: ServletRequest,
+                response: ServletResponse,
+            ) {
+                val caller = callerOf(request as HttpServletRequest)
+                val held =
+                    caller.roles
+                        .orEmpty()
+                        .filter { it in gatingRoles }
+                        .toSet()
+                servers.computeIfAbsent(held, build).service(request, response)
+            }
+        }
 
     private fun specification(
         tool: McpTool,

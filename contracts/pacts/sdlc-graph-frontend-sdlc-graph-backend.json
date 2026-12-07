@@ -2202,6 +2202,154 @@
       }
     },
     {
+      "description": "a request for the pending CANDIDATE_LINK proposals",
+      "providerStates": [
+        {
+          "name": "a pending naming candidate links the billing queue to github.com/acme/billing"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/proposals",
+        "query": {
+          "limit": [
+            "50"
+          ],
+          "status": [
+            "pending"
+          ],
+          "type": [
+            "CANDIDATE_LINK"
+          ]
+        }
+      },
+      "response": {
+        "body": {
+          "items": [
+            {
+              "confidence": 0.4,
+              "evidence": [
+                "name=billing-prod"
+              ],
+              "id": "link-candidate:pact-candidate-1",
+              "kind": "edge",
+              "payload": {
+                "fromId": "CloudResource:aws:arn:aws:sqs:eu-west-1:111111111111:billing-prod",
+                "op": "create",
+                "props": {
+                  "rule": "naming"
+                },
+                "toId": "Repository:github.com/acme/billing",
+                "type": "CANDIDATE_LINK"
+              },
+              "proposedBy": "link-engine",
+              "proposedByKind": "service",
+              "rationale": "the naming rule proposed it",
+              "status": "pending"
+            }
+          ]
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$.items": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.items[*].confidence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "decimal"
+                }
+              ]
+            },
+            "$.items[*].evidence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.items[*].id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].payload.fromId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].payload.op": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].payload.props": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].payload.toId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].proposedBy": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].proposedByKind": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].rationale": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
       "description": "a request for the pending link candidates",
       "providerStates": [
         {
@@ -2392,6 +2540,209 @@
               "matchers": [
                 {
                   "match": "integer"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "a request for the pending proposals",
+      "providerStates": [
+        {
+          "name": "copilot proposed that github.com/acme/payments depends on github.com/acme/shared-lib"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/proposals",
+        "query": {
+          "limit": [
+            "50"
+          ],
+          "status": [
+            "pending"
+          ]
+        }
+      },
+      "response": {
+        "body": {
+          "items": [
+            {
+              "confidence": 0.9,
+              "createdAt": "2026-12-01T10:00:00Z",
+              "evidence": [
+                "build.gradle.kts:42"
+              ],
+              "id": "pact-proposal-1",
+              "kind": "edge",
+              "payload": {
+                "fromId": "Repository:github.com/acme/payments",
+                "op": "create",
+                "props": {
+                  "kind": "library",
+                  "manifest": "build.gradle.kts"
+                },
+                "toId": "Repository:github.com/acme/shared-lib",
+                "type": "DEPENDS_ON"
+              },
+              "proposedBy": "copilot",
+              "proposedByKind": "agent",
+              "provenance": {
+                "confidence": 0.9,
+                "inferred": true,
+                "sourceId": "pact-proposal-1",
+                "sourceSystem": "agent:copilot"
+              },
+              "rationale": "declared in build.gradle.kts line 42",
+              "status": "pending",
+              "targetKey": "DEPENDS_ON:Repository:github.com/acme/payments>Repository:github.com/acme/shared-lib"
+            }
+          ]
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$.items": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.items[*].confidence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "decimal"
+                }
+              ]
+            },
+            "$.items[*].createdAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+                }
+              ]
+            },
+            "$.items[*].evidence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.items[*].id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].payload.fromId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].payload.op": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].payload.props": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].payload.toId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].proposedBy": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].proposedByKind": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].provenance.confidence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "decimal"
+                }
+              ]
+            },
+            "$.items[*].provenance.inferred": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].provenance.sourceId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].provenance.sourceSystem": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].rationale": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].targetKey": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
                 }
               ]
             }
@@ -3042,6 +3393,222 @@
               ]
             },
             "$.resource.provider": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "a request to accept a pending proposal",
+      "providerStates": [
+        {
+          "name": "copilot proposed that github.com/acme/payments depends on github.com/acme/shared-lib"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/proposals/pact-proposal-1/accept"
+      },
+      "response": {
+        "body": {
+          "confidence": 0.9,
+          "created": {
+            "edge": {
+              "fromId": "Repository:github.com/acme/payments",
+              "toId": "Repository:github.com/acme/shared-lib",
+              "type": "DEPENDS_ON"
+            }
+          },
+          "createdAt": "2026-12-01T10:00:00Z",
+          "decidedAt": "2026-12-02T10:00:00Z",
+          "decidedBy": "test-principal",
+          "evidence": [
+            "build.gradle.kts:42"
+          ],
+          "id": "pact-proposal-1",
+          "kind": "edge",
+          "payload": {
+            "fromId": "Repository:github.com/acme/payments",
+            "op": "create",
+            "props": {
+              "kind": "library",
+              "manifest": "build.gradle.kts"
+            },
+            "toId": "Repository:github.com/acme/shared-lib",
+            "type": "DEPENDS_ON"
+          },
+          "proposedBy": "copilot",
+          "proposedByKind": "agent",
+          "provenance": {
+            "confidence": 0.9,
+            "inferred": true,
+            "sourceId": "pact-proposal-1",
+            "sourceSystem": "agent:copilot"
+          },
+          "rationale": "declared in build.gradle.kts line 42",
+          "status": "accepted",
+          "targetKey": "DEPENDS_ON:Repository:github.com/acme/payments>Repository:github.com/acme/shared-lib"
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$.confidence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "decimal"
+                }
+              ]
+            },
+            "$.created.edge.fromId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.created.edge.toId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.createdAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+                }
+              ]
+            },
+            "$.decidedAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+                }
+              ]
+            },
+            "$.decidedBy": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.evidence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.payload.fromId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.payload.op": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.payload.props": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.payload.toId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.proposedBy": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.proposedByKind": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.provenance.confidence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "decimal"
+                }
+              ]
+            },
+            "$.provenance.inferred": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.provenance.sourceId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.provenance.sourceSystem": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.rationale": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.targetKey": {
               "combine": "AND",
               "matchers": [
                 {
@@ -3872,6 +4439,206 @@
               ]
             },
             "$.rule": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "a request to reject a pending proposal with a reason",
+      "providerStates": [
+        {
+          "name": "copilot proposed that github.com/acme/payments depends on github.com/acme/shared-lib"
+        }
+      ],
+      "request": {
+        "body": {
+          "reason": "shared-lib is vendored, not depended on"
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "method": "POST",
+        "path": "/api/v1/proposals/pact-proposal-1/reject"
+      },
+      "response": {
+        "body": {
+          "confidence": 0.9,
+          "createdAt": "2026-12-01T10:00:00Z",
+          "decidedAt": "2026-12-02T10:00:00Z",
+          "decidedBy": "test-principal",
+          "evidence": [
+            "build.gradle.kts:42"
+          ],
+          "id": "pact-proposal-1",
+          "kind": "edge",
+          "payload": {
+            "fromId": "Repository:github.com/acme/payments",
+            "op": "create",
+            "props": {
+              "kind": "library",
+              "manifest": "build.gradle.kts"
+            },
+            "toId": "Repository:github.com/acme/shared-lib",
+            "type": "DEPENDS_ON"
+          },
+          "proposedBy": "copilot",
+          "proposedByKind": "agent",
+          "provenance": {
+            "confidence": 0.9,
+            "inferred": true,
+            "sourceId": "pact-proposal-1",
+            "sourceSystem": "agent:copilot"
+          },
+          "rationale": "declared in build.gradle.kts line 42",
+          "reason": "shared-lib is vendored, not depended on",
+          "status": "rejected",
+          "targetKey": "DEPENDS_ON:Repository:github.com/acme/payments>Repository:github.com/acme/shared-lib"
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$.confidence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "decimal"
+                }
+              ]
+            },
+            "$.createdAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+                }
+              ]
+            },
+            "$.decidedAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+                }
+              ]
+            },
+            "$.decidedBy": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.evidence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.payload.fromId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.payload.op": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.payload.props": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.payload.toId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.proposedBy": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.proposedByKind": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.provenance.confidence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "decimal"
+                }
+              ]
+            },
+            "$.provenance.inferred": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.provenance.sourceId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.provenance.sourceSystem": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.rationale": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.targetKey": {
               "combine": "AND",
               "matchers": [
                 {

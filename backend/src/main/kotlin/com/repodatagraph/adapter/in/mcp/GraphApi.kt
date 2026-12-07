@@ -39,6 +39,8 @@ data class McpCaller(
     val kind: String,
     val requestId: String?,
     val remote: String?,
+    /** The roles the caller's token carries; null where it carries no roles claim (#74: a tool may need one). */
+    val roles: List<String>? = null,
 ) {
     /** The rate limiter's key: the subject, or for the anonymous reader the address it came from. */
     val limiterKey: String get() = if (kind == "anonymous") "anonymous@${remote.orEmpty()}" else "$kind:$subject"

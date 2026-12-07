@@ -27,6 +27,37 @@
         "required" : [ "confidence", "distance", "inferred", "node", "path" ],
         "type" : "object"
       },
+      "AppliedEdgeDto" : {
+        "properties" : {
+          "fromId" : {
+            "type" : "string"
+          },
+          "toId" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "fromId", "toId", "type" ],
+        "type" : "object"
+      },
+      "AppliedFactDto" : {
+        "properties" : {
+          "edge" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/AppliedEdgeDto"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "id" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id" ],
+        "type" : "object"
+      },
       "AuditEvent" : {
         "properties" : {
           "actor" : {
@@ -2395,6 +2426,188 @@
         "required" : [ "examples", "name", "required", "type" ],
         "type" : "object"
       },
+      "ProposalListResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProposalResponse"
+            },
+            "type" : "array"
+          },
+          "nextCursor" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "items" ],
+        "type" : "object"
+      },
+      "ProposalPayloadDto" : {
+        "properties" : {
+          "fromId" : {
+            "description" : "A relationship's from end, Type:key",
+            "example" : "Repository:github.com/acme/payments",
+            "type" : [ "string", "null" ]
+          },
+          "op" : {
+            "description" : "Answered only: whether accepting it creates the fact or updates one held",
+            "example" : "create",
+            "type" : [ "string", "null" ]
+          },
+          "props" : {
+            "additionalProperties" : { },
+            "description" : "Its properties, as the node or edge API takes them",
+            "type" : [ "object", "null" ]
+          },
+          "toId" : {
+            "description" : "A relationship's to end, Type:key",
+            "example" : "Repository:github.com/acme/shared-lib",
+            "type" : [ "string", "null" ]
+          },
+          "type" : {
+            "description" : "The node or relationship type proposed",
+            "example" : "DEPENDS_ON",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "ProposalProvenanceDto" : {
+        "properties" : {
+          "confidence" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "inferred" : {
+            "type" : "boolean"
+          },
+          "sourceId" : {
+            "type" : "string"
+          },
+          "sourceSystem" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "confidence", "inferred", "sourceId", "sourceSystem" ],
+        "type" : "object"
+      },
+      "ProposalRequest" : {
+        "properties" : {
+          "confidence" : {
+            "description" : "How sure the proposer is, 0 to 0.99: a proposal is never certain",
+            "example" : 0.9,
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "evidence" : {
+            "description" : "Where it was found: files, lines or links",
+            "example" : [ "build.gradle.kts:42" ],
+            "items" : {
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
+          },
+          "kind" : {
+            "description" : "node or edge",
+            "example" : "edge",
+            "type" : [ "string", "null" ]
+          },
+          "payload" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ProposalPayloadDto"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "rationale" : {
+            "description" : "Why the proposer believes it",
+            "example" : "declared in build.gradle.kts line 42",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "ProposalResponse" : {
+        "properties" : {
+          "confidence" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "created" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/AppliedFactDto"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "decidedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "decidedBy" : {
+            "type" : [ "string", "null" ]
+          },
+          "evidence" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "payload" : {
+            "$ref" : "#/components/schemas/ProposalPayloadDto"
+          },
+          "proposedBy" : {
+            "type" : "string"
+          },
+          "proposedByKind" : {
+            "type" : "string"
+          },
+          "provenance" : {
+            "$ref" : "#/components/schemas/ProposalProvenanceDto"
+          },
+          "rationale" : {
+            "type" : [ "string", "null" ]
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "supersedes" : {
+            "type" : [ "string", "null" ]
+          },
+          "targetKey" : {
+            "type" : "string"
+          },
+          "validation" : {
+            "$ref" : "#/components/schemas/ProposalValidationDto"
+          }
+        },
+        "required" : [ "confidence", "createdAt", "evidence", "id", "kind", "payload", "proposedBy", "proposedByKind", "provenance", "status", "targetKey", "validation" ],
+        "type" : "object"
+      },
+      "ProposalValidationDto" : {
+        "properties" : {
+          "warnings" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "warnings" ],
+        "type" : "object"
+      },
       "Provenance" : {
         "properties" : {
           "confidence" : {
@@ -2554,6 +2767,16 @@
           }
         },
         "required" : [ "confidence", "inferred", "source", "stale" ],
+        "type" : "object"
+      },
+      "RejectionRequest" : {
+        "properties" : {
+          "reason" : {
+            "description" : "Why it is rejected; the proposer is told if it proposes the same again",
+            "example" : "vendored",
+            "type" : [ "string", "null" ]
+          }
+        },
         "type" : "object"
       },
       "Repository" : {
@@ -3487,7 +3710,7 @@
     "/api/v1/agent/queries" : {
       "get" : {
         "description" : "POST one to /graphql/agent as {\"id\": \"<id or name>\", \"variables\": {...}}, or in the Apollo APQ form {\"extensions\": {\"persistedQuery\": {\"version\": 1, \"sha256Hash\": \"<id>\"}}}.",
-        "operationId" : "list_3",
+        "operationId" : "list_4",
         "responses" : {
           "200" : {
             "content" : {
@@ -3705,7 +3928,7 @@
     },
     "/api/v1/connectors" : {
       "get" : {
-        "operationId" : "list_2",
+        "operationId" : "list_3",
         "responses" : {
           "200" : {
             "content" : {
@@ -3727,7 +3950,7 @@
     },
     "/api/v1/connectors/{name}" : {
       "get" : {
-        "operationId" : "get_1",
+        "operationId" : "get_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "name",
@@ -5033,7 +5256,7 @@
     },
     "/api/v1/nodes/{type}" : {
       "get" : {
-        "operationId" : "list_1",
+        "operationId" : "list_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "type",
@@ -5596,6 +5819,192 @@
         },
         "summary" : "What the policy decides for the caller doing an action to a node type or node, by which rule and why",
         "tags" : [ "Policy" ]
+      }
+    },
+    "/api/v1/proposals" : {
+      "get" : {
+        "description" : "Filtered by status, by the type proposed, and by proposer (its id, or kind:id). type=CANDIDATE_LINK reads the link engine's candidates. Only proposals about types the caller may read are listed.",
+        "operationId" : "list_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "type",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "proposedBy",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProposalListResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The queue, in the order proposals were made",
+        "tags" : [ "Proposals" ]
+      },
+      "post" : {
+        "description" : "Validated as the direct write would be (400 and 404 with the same bodies), then queued pending. 409 when a pending proposal of the same fact exists, the graph already holds it, or a curator rejected it inside the rejection TTL; `force=true` with evidence the rejection did not weigh reopens it.",
+        "operationId" : "propose",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "force",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProposalRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProposalResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Propose a node or relationship for review",
+        "tags" : [ "Proposals" ]
+      }
+    },
+    "/api/v1/proposals/{id}" : {
+      "get" : {
+        "operationId" : "get_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProposalResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "One proposal",
+        "tags" : [ "Proposals" ]
+      }
+    },
+    "/api/v1/proposals/{id}/accept" : {
+      "post" : {
+        "description" : "409 when it is decided already, or the graph can no longer take it, such as an end deleted since.",
+        "operationId" : "accept",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProposalResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Accept a proposal, writing its fact as the decider's own word",
+        "tags" : [ "Proposals" ]
+      }
+    },
+    "/api/v1/proposals/{id}/reject" : {
+      "post" : {
+        "description" : "The rejection holds against the same fact for the rejection TTL, and its reason is what the proposer is told.",
+        "operationId" : "reject",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RejectionRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProposalResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Reject a proposal, with a reason",
+        "tags" : [ "Proposals" ]
       }
     },
     "/api/v1/repositories" : {
@@ -6433,6 +6842,9 @@
   }, {
     "description" : "Ontology-driven CRUD for every declared node type",
     "name" : "Nodes"
+  }, {
+    "description" : "Facts proposed by agents, for a person to accept or reject",
+    "name" : "Proposals"
   }, {
     "description" : "Push ingestion from the delivery pipeline",
     "name" : "Ingest"

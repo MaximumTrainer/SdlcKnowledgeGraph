@@ -15,7 +15,14 @@ data class McpTool(
     val annotations: Map<String, Any?> = emptyMap(),
     /** The node type an upsert tool writes; null for a read tool. */
     val nodeType: String? = null,
-)
+    /**
+     * A role the caller must hold to be offered the tool or call it (#74): `propose_fact` is an
+     * agent-curator's. Null for a tool every caller is offered, the API deciding each call.
+     */
+    val requiresRole: String? = null,
+) {
+    fun offeredTo(caller: McpCaller): Boolean = requiresRole == null || caller.roles.orEmpty().contains(requiresRole)
+}
 
 /**
  * The MCP tools the API serves (#97 FR-1, ADR-0021): `mcp/tools.json`, which `generateOntology`

@@ -32,6 +32,7 @@ data class ToolOutcome(
  * properties at the key the API named: one tool for both, as an agent asking for a node to be in a
  * state does not know, and should not have to, whether it is there yet.
  */
+@Suppress("TooManyFunctions") // One per kind of tool answer, and the call that picks among them.
 class McpToolCalls(
     private val api: GraphApi,
     private val objectMapper: ObjectMapper,
@@ -48,6 +49,7 @@ class McpToolCalls(
         val request = read?.request(arguments)
         return when {
             missing != null -> refused("$missing is required")
+            tool == PROPOSE_FACT -> propose(arguments, caller)
             tool == DESCRIBE -> describe(caller)
             tool.startsWith(UPSERT) && TYPE.matches(tool.removePrefix(UPSERT)) -> upsert(tool.removePrefix(UPSERT), arguments, caller)
             tool == CONTEXT_PACK && request != null -> pack(api.call(request, caller))
@@ -84,6 +86,37 @@ class McpToolCalls(
         val answered =
             existing?.let { api.call(ApiCall("PUT", "/api/v1/nodes/$type/by-key", mapOf("key" to it.substringAfter(':')), body), caller) }
         return answer(answered ?: created)
+    }
+
+    /**
+     * A fact proposed for a curator (#74, FR10), as `POST /api/v1/proposals`, answered with the
+     * proposal's id and status. A proposal of a fact the queue holds, or one a curator rejected, is
+     * `duplicate`, so the agent stops rather than proposing it again; only an agent-curator may call it.
+     */
+    private fun propose(
+        arguments: Map<String, Any?>,
+        caller: McpCaller,
+    ): ToolOutcome {
+        if (!caller.roles.orEmpty().contains(PROPOSER_ROLE)) {
+            val message = "$PROPOSE_FACT needs the role $PROPOSER_ROLE"
+            return ToolOutcome(true, "$FORBIDDEN: $message", objectMapper.valueToTree(mapOf("error" to message)), outcome = FORBIDDEN)
+        }
+        val force = arguments["force"] == true || arguments["force"] == "true"
+        val query = if (force) mapOf("force" to "true") else emptyMap()
+        val answer = api.call(ApiCall("POST", PROPOSALS, query, arguments - "force"), caller)
+        return when {
+            answer.status == CONFLICT -> {
+                val text = "$DUPLICATE: ${answer.body.path("error").asText()} ${objectMapper.writeValueAsString(answer.body)}"
+                ToolOutcome(true, text, answer.body, outcome = DUPLICATE)
+            }
+            !answer.ok -> failure(answer)
+            else -> {
+                val result = objectMapper.createObjectNode()
+                result.put("proposalId", answer.body.path("id").asText())
+                result.put("status", answer.body.path("status").asText())
+                success(result)
+            }
+        }
     }
 
     private fun answer(
@@ -194,6 +227,11 @@ class McpToolCalls(
                     "and a budget in tokens: a cited Markdown pack of them and their neighbours, cut to fit.",
             )
         private const val INVALID = "invalid"
+        private const val FORBIDDEN = "forbidden"
+        private const val DUPLICATE = "duplicate"
+        const val PROPOSE_FACT = "propose_fact"
+        const val PROPOSER_ROLE = "agent-curator"
+        private const val PROPOSALS = "/api/v1/proposals"
         private const val CONFLICT = 409
         private const val GONE = 410
         private const val WATCH_CHANGES = "watch_changes"

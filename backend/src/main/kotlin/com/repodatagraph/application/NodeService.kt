@@ -239,6 +239,8 @@ class NodeService(
                 // values, and a migration is recorded by the migrator as it runs one. Writing either
                 // by hand would be a history nothing happened in.
                 in LIFECYCLE_MANAGED -> LIFECYCLE_API_PATH
+                // A proposal is made and decided through the review queue, which judges it (#74).
+                PROPOSAL_TYPE -> PROPOSALS_API_PATH
                 // The change feed's own records (#76): an event is written by the store with the
                 // change it records, and a subscription through its own API, which checks where it
                 // points.
@@ -294,6 +296,8 @@ class NodeService(
 
         private val LIFECYCLE_MANAGED = setOf("NodeVersion", "OntologyMigration")
         private const val LIFECYCLE_API_PATH = "/api/v1/lifecycle"
+        private const val PROPOSAL_TYPE = "Proposal"
+        private const val PROPOSALS_API_PATH = "/api/v1/proposals"
 
         /** The change feed's types, and the API each is written through (#76). */
         val CHANGE_FEED_MANAGED = mapOf("ChangeEvent" to "/api/v1/changes", "Subscription" to "/api/v1/subscriptions")

@@ -2,6 +2,7 @@ package com.repodatagraph.acceptance
 
 import com.repodatagraph.acceptance.support.FakeItsmConnectorConfig
 import com.repodatagraph.acceptance.support.GraphStoreFaults
+import com.repodatagraph.acceptance.support.RecordingFactStore
 import com.repodatagraph.support.Neo4jTestcontainersConfig
 import com.repodatagraph.support.TestPrincipalConfig
 import com.repodatagraph.support.connector.FakeConnectorConfig
@@ -38,6 +39,7 @@ import org.springframework.test.context.DynamicPropertySource
     FakeGitHubConfig::class,
     FakeServiceNowConfig::class,
     GraphStoreFaults::class,
+    RecordingFactStore::class,
     TestPrincipalConfig::class,
 )
 @ActiveProfiles("test")

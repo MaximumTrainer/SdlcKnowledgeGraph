@@ -3,8 +3,14 @@ package com.repodatagraph.pact
 import com.repodatagraph.domain.model.GraphEdge
 import com.repodatagraph.domain.model.GraphNode
 import com.repodatagraph.domain.model.NodeKey
+import com.repodatagraph.domain.model.Proposal
+import com.repodatagraph.domain.model.ProposalKind
+import com.repodatagraph.domain.model.ProposalPayload
+import com.repodatagraph.domain.model.ProposalStatus
 import com.repodatagraph.domain.model.Provenance
+import com.repodatagraph.domain.model.TargetKey
 import com.repodatagraph.domain.port.out.GraphStore
+import com.repodatagraph.domain.port.out.ProposalStore
 import org.springframework.data.neo4j.core.Neo4jClient
 import java.time.Duration
 import java.time.Instant
@@ -22,6 +28,7 @@ class ProviderStates(
     private val graphStore: GraphStore,
     private val neo4jClient: Neo4jClient,
     private val ontologyVersion: String = "1.4.0",
+    private val proposals: ProposalStore? = null,
 ) {
     /**
      * One repository addressable as `R1`. The store derives ids as `Type:key`, and the repository
@@ -529,6 +536,32 @@ class ProviderStates(
         neo4jClient.query("CREATE (:Ontology { version: \$version })").bindAll(mapOf("version" to version)).run()
     }
 
+    /**
+     * The two repositories, and copilot's pending proposal that the first depends on the second
+     * (#74): the queue's one item, to list, accept or reject.
+     */
+    fun copilotProposedADependency() {
+        twoRepositoriesExist()
+        val payments = NodeKey("Repository", REPOSITORY_KEY_OWNED)
+        val sharedLib = NodeKey("Repository", SHARED_LIB_KEY)
+        requireNotNull(proposals) { "this state needs the proposal store" }.create(
+            Proposal(
+                id = PROPOSAL_ID,
+                kind = ProposalKind.EDGE,
+                payload =
+                    ProposalPayload("DEPENDS_ON", mapOf("kind" to "library", "manifest" to "build.gradle.kts"), payments.id, sharedLib.id),
+                status = ProposalStatus.PENDING,
+                targetKey = TargetKey.edge("DEPENDS_ON", payments, sharedLib),
+                proposedBy = "copilot",
+                proposedByKind = "agent",
+                confidence = 0.9,
+                rationale = "declared in build.gradle.kts line 42",
+                evidence = listOf("build.gradle.kts:42"),
+                createdAt = Instant.parse("2026-12-01T10:00:00Z"),
+            ),
+        )
+    }
+
     private fun emptyGraph() {
         neo4jClient.query("MATCH (n) DETACH DELETE n").run()
     }
@@ -557,6 +590,8 @@ class ProviderStates(
         const val FACT_RETIRED_LONG_AGO = "a fact retired long ago"
         const val PAYMENTS_HAS_ONE_EARLIER_VERSION = "the payments repository has one earlier version"
         const val PENDING_NAMING_CANDIDATE = "a pending naming candidate links the billing queue to github.com/acme/billing"
+        const val COPILOT_PROPOSED_A_DEPENDENCY = "copilot proposed that github.com/acme/payments depends on github.com/acme/shared-lib"
+        private const val PROPOSAL_ID = "pact-proposal-1"
 
         private const val REPOSITORY_KEY = "R1"
         private const val TEAM_KEY = "platform"
@@ -608,6 +643,7 @@ class ProviderStates(
                 FACT_RETIRED_LONG_AGO,
                 PAYMENTS_HAS_ONE_EARLIER_VERSION,
                 PENDING_NAMING_CANDIDATE,
+                COPILOT_PROPOSED_A_DEPENDENCY,
             )
     }
 }

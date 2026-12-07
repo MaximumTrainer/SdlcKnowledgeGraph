@@ -13,6 +13,18 @@ import org.springframework.stereotype.Component
 @ScenarioScope
 class AgentWorld {
     private val roles = mutableMapOf<String, List<String>>()
+    private val users = mutableMapOf<String, String>()
+
+    /** Keeps the Authorization header a step minted for the user [name], for the steps after it. */
+    fun rememberUser(
+        name: String,
+        authorization: String,
+    ) {
+        users[name] = authorization
+    }
+
+    /** The Authorization header remembered for the user [name], if a step gave them one. */
+    fun userAuthorization(name: String): String? = users[name]
 
     fun giveRole(
         agent: String,
@@ -21,9 +33,15 @@ class AgentWorld {
         roles[agent] = roles[agent].orEmpty() + role
     }
 
-    /** The Authorization header [agent] sends: graph:read, and its roles where it was given any. */
-    fun authorization(agent: String): String {
-        val claims = mutableMapOf<String, Any?>("sub" to agent, "azp" to agent, "scope" to "graph:read")
+    /**
+     * The Authorization header [agent] sends: [scopes], graph:read unless a step needs more, and its
+     * roles where it was given any.
+     */
+    fun authorization(
+        agent: String,
+        scopes: String = "graph:read",
+    ): String {
+        val claims = mutableMapOf<String, Any?>("sub" to agent, "azp" to agent, "scope" to scopes)
         roles[agent]?.let { claims["sdlc_roles"] = it }
         return TestPrincipalConfig.authorizationWith(claims)
     }
