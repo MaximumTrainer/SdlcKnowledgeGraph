@@ -15,7 +15,7 @@ const unique = (prefix: string) => `${prefix}-${Date.now()}-${Math.floor(Math.ra
 
 const explainUpdate = async (page: Page) => {
   await page.goto('/admin/policy')
-  await expect(page.getByTestId('policy-revision')).toHaveText('sdlc-authz-1.3.0')
+  await expect(page.getByTestId('policy-revision')).toHaveText('sdlc-authz-1.4.0')
   await page.getByTestId('explain-action').selectOption('update')
   await page.getByTestId('explain-type').selectOption('Repository')
   await page.getByTestId('explain-submit').click()
