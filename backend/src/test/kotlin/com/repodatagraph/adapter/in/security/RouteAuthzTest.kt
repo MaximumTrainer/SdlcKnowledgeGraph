@@ -100,6 +100,21 @@ class RouteAuthzTest {
     }
 
     @Test
+    fun `the change feed filters each event itself, and a subscription is a node of its own type`() {
+        // A page and a stream pass every event through the policy's filter (#76, FR3).
+        assertEquals(AuthzResource(ResourceKind.ENDPOINT, filtered = true), resource("GET", "/api/v1/changes"))
+        assertEquals(AuthzResource(ResourceKind.ENDPOINT, filtered = true), resource("GET", "/api/v1/changes/stream"))
+        // A subscription is decided as its type, so the rules about who may create one can name it (FR5).
+        assertEquals(setOf(AuthzAction.CREATE), actions("POST", "/api/v1/subscriptions"))
+        assertEquals(AuthzResource(ResourceKind.NODE, type = "Subscription"), resource("POST", "/api/v1/subscriptions"))
+        assertEquals(setOf(AuthzAction.DELETE), actions("DELETE", "/api/v1/subscriptions/abc"))
+        assertEquals(
+            AuthzResource(ResourceKind.NODE, type = "Subscription", key = "abc", filtered = true),
+            resource("GET", "/api/v1/subscriptions/abc/deliveries"),
+        )
+    }
+
+    @Test
     fun `a persisted query is decided as the document it names, and says it came through the agent API`() {
         assertEquals(setOf(AuthzAction.QUERY), actions("POST", "/graphql/agent", "query findNode { node(id: \"Team:x\") { id } }"))
         // No document: the endpoint answers with a refusal of its own and reads nothing.

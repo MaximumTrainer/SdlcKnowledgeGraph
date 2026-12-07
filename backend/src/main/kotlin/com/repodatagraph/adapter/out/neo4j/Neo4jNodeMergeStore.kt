@@ -6,6 +6,7 @@ import com.repodatagraph.domain.identity.MergePlan
 import com.repodatagraph.domain.identity.MergeResult
 import com.repodatagraph.domain.lifecycle.RetiredReason
 import com.repodatagraph.domain.lifecycle.VersioningPolicy
+import com.repodatagraph.domain.model.ChangeOp
 import com.repodatagraph.domain.ontology.OntologyRegistry
 import com.repodatagraph.domain.port.out.NodeMergeStore
 import org.neo4j.driver.Driver
@@ -34,6 +35,7 @@ class Neo4jNodeMergeStore(
     private val cypher: CypherBuilder,
     private val registry: OntologyRegistry,
     private val versioning: VersioningPolicy,
+    private val attribution: ChangeAttribution,
 ) : NodeMergeStore {
     private val metaLabels: List<String> by lazy { registry.allNodeTypes().filter { it.meta }.map { it.name } }
 
@@ -64,6 +66,7 @@ class Neo4jNodeMergeStore(
                 // The source gives up its alias before the target takes it: the constraint allows one holder.
                 retireSource(tx, label, plan)
                 val node = writeTarget(tx, label, plan)
+                logMerge(tx, plan)
 
                 if (dryRun) tx.rollback() else tx.commit()
                 return MergeResult(edges, redirected, node)
@@ -209,6 +212,33 @@ class Neo4jNodeMergeStore(
                     ),
                 ).single()
         return GraphRowMapper.toNode(plan.target.type, row.get("t").asMap())
+    }
+
+    /**
+     * Logs the merge (#76) in its transaction: the source retired, pointing at the target, and the
+     * target updated with the values it gained. The relationships it moved are not logged one by one.
+     */
+    private fun logMerge(
+        tx: Transaction,
+        plan: MergePlan,
+    ) {
+        val type = plan.target.type
+        val changes =
+            ChangeLogCypher.changes(
+                mapOf(
+                    "op" to ChangeOp.NODE_RETIRED.wireName,
+                    "targetType" to type,
+                    "targetKey" to plan.source.key.key,
+                    "changed" to listOf("mergedInto"),
+                ),
+                mapOf(
+                    "op" to ChangeOp.NODE_UPDATED.wireName,
+                    "targetType" to type,
+                    "targetKey" to plan.target.key.key,
+                    "changed" to plan.gained.keys.sorted(),
+                ),
+            )
+        tx.run(ChangeLogCypher.STANDALONE, Values.value(changes + attribution.of(plan.by))).consume()
     }
 
     private fun storable(props: Map<String, Any?>): Map<String, Any?> =

@@ -1,5 +1,6 @@
 package com.repodatagraph.application.lifecycle
 
+import com.repodatagraph.application.changefeed.ChangeLogRetention
 import com.repodatagraph.application.connector.DeltaResult
 import com.repodatagraph.application.connector.RunStatus
 import com.repodatagraph.application.connector.SyncRunRecorder
@@ -27,6 +28,9 @@ import java.util.UUID
  *
  * A run that writes anything is recorded as a sync run of [CONNECTOR], so "what did the archive
  * take, and when" is answered where every other bulk change to the graph is.
+ *
+ * A purge also trims the change log to its own [changeLog] retention (#76, FR10): the log is not
+ * archived, since a client that needs what was trimmed resyncs from the graph instead.
  */
 class ArchiveService(
     private val settings: ArchiveSettings,
@@ -34,6 +38,7 @@ class ArchiveService(
     private val writer: ArchiveWriter,
     private val runs: SyncRunRecorder,
     private val clock: Clock,
+    private val changeLog: ChangeLogRetention? = null,
 ) {
     fun status(): ArchiveStatus {
         val cutoff = cutoff(Instant.now(clock))
@@ -55,6 +60,7 @@ class ArchiveService(
         val runId = "lifecycle-archive-" + UUID.randomUUID()
         val (location, archived) = writer.open(now).use { sink -> sink.location to store.export(cutoff, sink) }
         val purged = if (settings.mode == ArchiveMode.PURGE) store.purge(cutoff) else null
+        val trimmed = if (settings.mode == ArchiveMode.PURGE) changeLog?.trim(now) else null
 
         runs.recordInternalRun(
             runId,
@@ -74,6 +80,7 @@ class ArchiveService(
             purged = purged,
             file = location,
             syncRunId = runId,
+            changeEventsTrimmed = trimmed,
         )
     }
 

@@ -13,6 +13,7 @@ import com.repodatagraph.config.AgentProperties
 import com.repodatagraph.config.PolicyProperties
 import com.repodatagraph.domain.policy.SubjectKind
 import com.repodatagraph.domain.port.`in`.SourceFreshnessUseCase
+import com.repodatagraph.domain.port.out.ChangeLog
 import com.repodatagraph.domain.port.out.PolicyDecisionPoint
 import com.repodatagraph.observability.RequestIdFilter
 import io.swagger.v3.oas.annotations.Operation
@@ -44,7 +45,8 @@ import java.util.UUID
  * ([com.repodatagraph.adapter.in.security.ScopeGate]); the resolvers filter and redact what it reads
  * as they do on `/graphql`. Here it is bounded - its depth and complexity before it runs, its lists
  * after - rate limited per caller, recorded, and answered with `extensions.meta`: which query it was,
- * which policy revision decided it, how fresh each source is, and what the policy and the limit cut.
+ * which policy revision decided it, how fresh each source is, what the policy and the limit cut, and the
+ * change log's latest sequence (#76).
  */
 @RestController
 @Tag(name = "Agents", description = "The agent query API and the MCP server's discovery")
@@ -59,6 +61,7 @@ class AgentGraphQlController(
     private val objectMapper: ObjectMapper,
     private val policyProperties: PolicyProperties = PolicyProperties(),
     private val policy: PolicyDecisionPoint = WasmPolicyDecisionPoint.classpathDefault(),
+    private val changeLog: ChangeLog? = null,
 ) {
     @PostMapping(PATH, consumes = [MediaType.APPLICATION_JSON_VALUE], produces = [MediaType.APPLICATION_JSON_VALUE])
     @Operation(
@@ -172,6 +175,9 @@ class AgentGraphQlController(
             "freshness" to freshness.lag().associate { it.source to it.lag?.seconds },
             "truncatedByPolicy" to withheld,
             "truncatedByLimit" to cut,
+            // The head of the change log (#76, FR11), so an agent following the feed can tell how far
+            // behind its cursor is the graph it just read.
+            "latestSequence" to changeLog?.let { runCatching { it.head().latestSequence }.getOrNull() },
         )
 
     private fun record(

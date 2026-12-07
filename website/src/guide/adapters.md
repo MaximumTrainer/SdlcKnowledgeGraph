@@ -917,3 +917,132 @@ can see. Each of those deployments is then logged as `actions.deployment.unattri
 recorded, and the deployment reports stay the instance's record of its own deploys. Pushing the images
 to `ghcr.io` as well, or reading a registry other than GitHub Packages, would change that; neither is
 part of [#90](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/90).
+
+## Outbound: the change feed
+
+The connectors bring changes in; the change feed sends them out ([#76](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/76),
+[ADR-0023](/adr/0023-the-change-feed-is-logged-in-the-write-transaction)). Every write that
+changes the graph is logged in its own transaction as a change event with a gap-free sequence, so a
+client that remembers the last sequence it saw can always pick up where it left off. An event names
+what changed and how, the names of the properties that changed (never their values), and who
+changed it:
+
+```json
+{
+  "sequence": 1042,
+  "occurredAt": "2026-12-01T10:00:00Z",
+  "op": "edge.created",
+  "targetType": "Service",
+  "targetKey": "payments-api",
+  "edge": { "type": "OWNED_BY", "fromId": "Service:payments-api", "toId": "Team:platform" },
+  "changedProperties": [],
+  "subjectId": "github",
+  "subjectKind": "service",
+  "sourceSystem": "github",
+  "syncRunId": "7d0c..."
+}
+```
+
+`op` is one of `node.created`, `node.updated`, `node.retired`, `node.restored`, `node.deleted`,
+`edge.created`, `edge.updated`, `edge.deleted`; a new ontology version is a `node.updated` on
+`Ontology:<version>`. Every reader sees only the events the policy lets it read, as it would see
+the nodes themselves.
+
+There are three ways to follow it, all taking the same filters: `types` (a node of the type, or an
+edge with an end of it), `edgeTypes`, `keyPrefix`, and `nodeId` with `depth` (1 or 2) for one
+node's neighbourhood.
+
+### A page at a time
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  "$API/api/v1/changes?cursor=1000&types=Service,Team&limit=500"
+```
+
+The answer is `{items, nextCursor, latestSequence, oldestSequence, truncatedByPolicy}`. Ask again
+with `cursor=nextCursor`. Without a cursor, `since=<ISO instant>` starts from a time, and neither
+gives the latest `limit` events. A cursor older than the log (the archive trims it, below) is
+`410` with `oldestSequence`: the client has missed events, so it must read the graph again and then
+follow from `latestSequence`.
+
+### As a stream
+
+`GET /api/v1/changes/stream` takes the same filters and answers Server-Sent Events. Each event's
+`id` is its sequence and its name is its `op`, so a browser's `EventSource` resumes on its own by
+sending `Last-Event-ID`. The stream also sends:
+
+- `: heartbeat` every 15 seconds when nothing has changed, so a proxy keeps it open;
+- `reconnect` (`{cursor}`) after an hour, and then closes: connect again from the cursor, which
+  authorises the client again;
+- `lagged` (`{oldestAvailable, cursor, latestSequence}`) to a client more than 10 000 events behind,
+  and then closes: catch up with pages, then stream again.
+
+The web interface's nginx passes the stream through unbuffered; a proxy of your own in front of it
+must do the same (`proxy_buffering off` in nginx).
+
+### As webhooks
+
+An operator subscribes a URL; batches of the feed are posted to it, signed:
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  "$API/api/v1/subscriptions" \
+  -d '{"name": "cmdb-mirror", "url": "https://hooks.example.com/sdlc", "filters": {"types": ["Service"]}}'
+```
+
+The answer holds the subscription and its `secret`, **shown this once**. The subscription starts at
+the head of the log. `GET /api/v1/subscriptions` lists the caller's own (an administrator's lists
+everyone's), `GET /api/v1/subscriptions/{id}/deliveries` its recent attempts, and an administrator
+removes one with `DELETE /api/v1/subscriptions/{id}`. Agents may not manage subscriptions.
+
+Each batch is a `POST` of `{subscriptionId, events}`, up to 50 events, with:
+
+| Header | Meaning |
+| --- | --- |
+| `X-Sdlc-Signature` | `sha256=` and the hex HMAC-SHA256 of the raw body under the secret |
+| `X-Sdlc-Sequence-Range` | `<first>-<last>`, the batch's sequences |
+| `X-Sdlc-Delivery-Id` | The same on every attempt at the same batch: use it to ignore a repeat |
+
+Check the signature over the bytes received, before parsing them:
+
+```python
+import hashlib, hmac
+
+def verified(secret: str, body: bytes, header: str) -> bool:
+    expected = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, header)
+```
+
+```js
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+const verified = (secret, body, header) => {
+  const expected = Buffer.from('sha256=' + createHmac('sha256', secret).update(body).digest('hex'))
+  const given = Buffer.from(header ?? '')
+  return expected.length === given.length && timingSafeEqual(expected, given)
+}
+```
+
+Answer any 2xx to accept a batch. Anything else, or no answer within the timeout, is retried after
+5 seconds, 30 seconds, 2 minutes, 10 minutes and then hourly; after 8 failures in a row the
+subscription is dead-lettered (disabled, with `deadLetteredAt`) and must be made again. Delivery is
+**at least once**, so a receiver that may see a batch twice should key on `X-Sdlc-Delivery-Id`.
+
+The URL must use `https` and must not resolve to a loopback, link-local or private address, checked
+when the subscription is made and before each delivery; redirects are not followed. A test stack
+can relax both (`CHANGEFEED_ALLOW_PRIVATE_TARGETS`, `CHANGEFEED_ALLOW_INSECURE_TARGETS`).
+
+### Settings
+
+| Property (environment) | Default | Meaning |
+| --- | --- | --- |
+| `changefeed.retention` (`CHANGEFEED_RETENTION`) | `P30D` | How long an event is kept; the [archive job](/guide/observability#archival) trims older ones in `purge` mode |
+| `changefeed.exclude-types` | the bookkeeping types | Types whose changes are not logged |
+| `changefeed.batch-size` (`CHANGEFEED_BATCH_SIZE`) | `50` | Events in a webhook batch |
+| `changefeed.max-attempts` (`CHANGEFEED_MAX_ATTEMPTS`) | `8` | Failures in a row before a subscription is dead-lettered |
+| `changefeed.backoff` | `PT5S, PT30S, PT2M, PT10M, PT1H` | The wait after each failure; the last repeats |
+| `changefeed.heartbeat` (`CHANGEFEED_HEARTBEAT`) | `PT15S` | A quiet stream's heartbeat |
+| `changefeed.max-stream-duration` (`CHANGEFEED_MAX_STREAM_DURATION`) | `PT1H` | When a stream asks its client to reconnect |
+| `changefeed.max-lag` (`CHANGEFEED_MAX_LAG`) | `10000` | How far behind a stream client may fall before it is told it lagged |
+| `changefeed.dispatch-interval` (`CHANGEFEED_DISPATCH_INTERVAL`) | `PT5S` | How often webhooks are delivered |
+| `changefeed.poll-interval` (`CHANGEFEED_POLL_INTERVAL`) | `PT1S` | How often streams are brought up to date |

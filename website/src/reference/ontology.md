@@ -4,7 +4,7 @@
 # Ontology reference
 
 Every type the graph may contain, as declared by the registry. This page describes ontology
-**v1.10.0**. It is generated, so a type added to the registry appears here without
+**v1.11.0**. It is generated, so a type added to the registry appears here without
 anyone writing a page for it.
 
 ## Node types
@@ -693,6 +693,85 @@ Example:
   "name": "payments-deployer",
   "ownedBy": "platform",
   "description": "Reports deployments of the payments service"
+}
+```
+
+### ChangeEvent
+
+One change to the graph, in the order the changes were committed.
+
+Identity: `sequence`
+
+| Property | Type | Required | Description | Example |
+| --- | --- | --- | --- | --- |
+| `sequence` | `int` | yes | Its place in the log: gap-free, ever-increasing, the cursor a reader resumes from | `42` |
+| `occurredAt` | `instant` | yes | When the change was committed | `2026-12-01T10:00:00Z` |
+| `op` | `string` | yes | What the change did, such as node.updated or edge.created | `node.updated` |
+| `targetType` | `string` | yes | The type of the node changed, or of a relationship's from end | `Repository` |
+| `targetKey` | `string` | yes | The key of the node changed, or of a relationship's from end | `github.com/acme/payments` |
+| `edgeType` | `string` | no | The relationship's type, for a change to one | `OWNED_BY` |
+| `edgeFromId` | `string` | no | The id of the relationship's from end, for a change to one | `Repository:github.com/acme/payments` |
+| `edgeToId` | `string` | no | The id of the relationship's to end, for a change to one | `Team:platform` |
+| `changedProperties` | `string[]` | yes | The names of the properties that changed; never their values | `["description"]` |
+| `subjectId` | `string` | yes | Who made the change: a user, a service principal, or system | `dan` |
+| `subjectKind` | `string`, one of `user`, `service`, `agent`, `system` | yes | What kind of subject made the change | `user` |
+| `sourceSystem` | `string` | no | The source system the write stated | `github` |
+| `syncRunId` | `string` | no | The sync run that made the change, where one did | `0b9f4d1e-6c1a-4b8e-9f2a-3c5d7e9f1a2b` |
+
+Example:
+
+```json
+{
+  "sequence": 42,
+  "occurredAt": "2026-12-01T10:00:00Z",
+  "op": "node.updated",
+  "targetType": "Repository",
+  "targetKey": "github.com/acme/payments",
+  "changedProperties": [
+    "description"
+  ],
+  "subjectId": "dan",
+  "subjectKind": "user",
+  "sourceSystem": "manual"
+}
+```
+
+### Subscription
+
+A webhook the change feed is delivered to, filtered and signed, from a cursor.
+
+Identity: `id`
+
+| Property | Type | Required | Description | Example |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | yes | The subscription's id, as its API names it | `6f1c3a52-6c55-4cf4-9b8b-2b3a1c9e8d10` |
+| `name` | `string` | yes | What its creator calls it | `ops-hook` |
+| `url` | `string`, format `url` | yes | Where batches are posted: https, and never inside the network | `https://hooks.example.com/sdlc` |
+| `enabled` | `boolean` | yes | False once it is dead-lettered or its owner may no longer act | `true` |
+| `createdBy` | `string` | yes | The subject that created it, and that its batches are read as | `ops` |
+| `createdAt` | `instant` | yes | When its creator subscribed it to the feed | `2026-12-01T09:00:00Z` |
+| `lastDeliveredSequence` | `int` | yes | The sequence of the last event delivered, or passed over by its filters | `12` |
+| `failures` | `int` | no | Attempts that have failed in a row since the last delivery | `0` |
+| `deadLetteredAt` | `instant` | no | When it was given up on after its last allowed attempt | `2026-12-01T12:00:00Z` |
+| `nextAttemptAt` | `instant` | no | When a failed batch is next tried, on the backoff schedule | `2026-12-01T09:05:05Z` |
+| `types` | `string[]` | no | The node types it follows; an edge touching one is followed too | `["Repository"]` |
+| `edgeTypes` | `string[]` | no | The relationship types it follows | `["DEPENDS_ON"]` |
+| `keyPrefix` | `string` | no | The key prefix a followed node or relationship end has | `github.com/acme/` |
+| `nodeId` | `string` | no | The node whose neighbourhood it follows | `Service:payments-api` |
+| `depth` | `int` | no | How many hops out from nodeId it follows, 1 or 2 | `1` |
+
+Example:
+
+```json
+{
+  "id": "6f1c3a52-6c55-4cf4-9b8b-2b3a1c9e8d10",
+  "name": "ops-hook",
+  "url": "https://hooks.example.com/sdlc",
+  "enabled": true,
+  "createdBy": "ops",
+  "createdAt": "2026-12-01T09:00:00Z",
+  "lastDeliveredSequence": 12,
+  "failures": 0
 }
 ```
 

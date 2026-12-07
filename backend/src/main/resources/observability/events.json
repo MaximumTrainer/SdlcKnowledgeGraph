@@ -468,6 +468,124 @@
       "type" : "string"
     } ]
   }, {
+    "name" : "changefeed.subscription.created",
+    "level" : "INFO",
+    "message" : "webhook subscription created",
+    "description" : "A subscription to the change feed was created. Names it, its owner and the host it posts to, never its secret or full url.",
+    "security" : true,
+    "throwable" : false,
+    "fields" : [ {
+      "name" : "subscription",
+      "type" : "string"
+    }, {
+      "name" : "owner",
+      "type" : "string"
+    }, {
+      "name" : "host",
+      "type" : "string"
+    } ]
+  }, {
+    "name" : "changefeed.subscription.deleted",
+    "level" : "INFO",
+    "message" : "webhook subscription deleted",
+    "description" : "A subscription to the change feed was removed, by its owner or an administrator.",
+    "security" : true,
+    "throwable" : false,
+    "fields" : [ {
+      "name" : "subscription",
+      "type" : "string"
+    }, {
+      "name" : "by",
+      "type" : "string"
+    } ]
+  }, {
+    "name" : "changefeed.delivery.failed",
+    "level" : "WARN",
+    "message" : "webhook delivery failed; retrying",
+    "description" : "A batch of the change feed was not delivered to a subscription and will be tried again on the backoff schedule. Names how many attempts in a row have failed and why.",
+    "security" : false,
+    "throwable" : false,
+    "fields" : [ {
+      "name" : "subscription",
+      "type" : "string"
+    }, {
+      "name" : "failures",
+      "type" : "int"
+    }, {
+      "name" : "error",
+      "type" : "string"
+    } ]
+  }, {
+    "name" : "changefeed.subscription.deadlettered",
+    "level" : "WARN",
+    "message" : "webhook subscription dead-lettered",
+    "description" : "A subscription failed its last allowed attempt, or fell behind the log, and was disabled. Its deliveries list says what the receiver answered.",
+    "security" : false,
+    "throwable" : false,
+    "fields" : [ {
+      "name" : "subscription",
+      "type" : "string"
+    }, {
+      "name" : "failures",
+      "type" : "int"
+    }, {
+      "name" : "error",
+      "type" : "string"
+    } ]
+  }, {
+    "name" : "changefeed.subscription.disabled",
+    "level" : "WARN",
+    "message" : "webhook subscription disabled",
+    "description" : "A subscription was disabled because the subject it delivers as may no longer act on the graph.",
+    "security" : true,
+    "throwable" : false,
+    "fields" : [ {
+      "name" : "subscription",
+      "type" : "string"
+    }, {
+      "name" : "reason",
+      "type" : "string"
+    } ]
+  }, {
+    "name" : "changefeed.dispatch.failed",
+    "level" : "WARN",
+    "message" : "change feed round failed",
+    "description" : "A round of webhook deliveries or stream polling could not finish. The next round tries again.",
+    "security" : false,
+    "throwable" : true,
+    "fields" : [ {
+      "name" : "task",
+      "type" : "string"
+    } ]
+  }, {
+    "name" : "changefeed.stream.lagged",
+    "level" : "INFO",
+    "message" : "change stream client lagged",
+    "description" : "A client following the change stream fell further behind the head than allowed and was let go, told where the log begins so it can page to catch up.",
+    "security" : false,
+    "throwable" : false,
+    "fields" : [ {
+      "name" : "subject",
+      "type" : "string"
+    }, {
+      "name" : "behind",
+      "type" : "int"
+    } ]
+  }, {
+    "name" : "changefeed.trimmed",
+    "level" : "INFO",
+    "message" : "change log trimmed",
+    "description" : "Events older than the change log's retention were removed by the archive (#33), and the oldest sequence moved past them. Names how many, and the cutoff.",
+    "security" : false,
+    "throwable" : false,
+    "fields" : [ {
+      "name" : "removed",
+      "type" : "int"
+    }, {
+      "name" : "before",
+      "type" : "instant"
+    } ]
+  }, {
     "name" : "links.scheduled",
     "level" : "INFO",
     "message" : "link resolution scheduled",

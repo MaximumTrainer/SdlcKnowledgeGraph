@@ -214,6 +214,18 @@ decided as a `/graphql` query with `api: agent` in the context
 ([ADR-0021](adr/0021-mcp-server-and-persisted-queries-in-the-api.md)). The policy revision that
 added `agents.api` is `sdlc-authz-1.1.0`.
 
+`agents.subscriptions` refuses an agent creating, changing or removing a webhook subscription on the
+change feed through the REST API, whatever its scopes: a subscription makes the API send signed
+requests to an address of its creator's choosing for as long as it lives. An agent reads the
+feed as it reads anything else, filtered by the same rules, through `watch_changes`
+([ADR-0023](adr/0023-the-change-feed-is-logged-in-the-write-transaction.md)). The revision that
+added it is `sdlc-authz-1.2.0`.
+
+The change feed itself is filtered event by event as the reader: an event is kept only if the
+reader may read its target node (and both ends, for an edge), so the feed says nothing about a node
+the reader could not open. A webhook is read as the subject that created it, as it stood when it
+did.
+
 ## Changing the policy
 
 The Rego is under `policy/sdlc/`: `authz/` for the request decision, `agent_actions/` for the

@@ -243,6 +243,65 @@ object LogEvents {
     ) =
         EventLog.emit("lifecycle.archive.failed", Level.WARN, "archive run failed", mapOf("mode" to mode), cause = cause)
 
+    /** A subscription to the change feed was created. Names it, its owner and the host it posts to, never its secret or full url. */
+    fun changefeedSubscriptionCreated(
+        subscription: String,
+        owner: String,
+        host: String,
+    ) =
+        EventLog.emit("changefeed.subscription.created", Level.INFO, "webhook subscription created", mapOf("subscription" to subscription, "owner" to owner, "host" to host), security = true)
+
+    /** A subscription to the change feed was removed, by its owner or an administrator. */
+    fun changefeedSubscriptionDeleted(
+        subscription: String,
+        by: String,
+    ) =
+        EventLog.emit("changefeed.subscription.deleted", Level.INFO, "webhook subscription deleted", mapOf("subscription" to subscription, "by" to by), security = true)
+
+    /** A batch of the change feed was not delivered to a subscription and will be tried again on the backoff schedule. Names how many attempts in a row have failed and why. */
+    fun changefeedDeliveryFailed(
+        subscription: String,
+        failures: Int,
+        error: String,
+    ) =
+        EventLog.emit("changefeed.delivery.failed", Level.WARN, "webhook delivery failed; retrying", mapOf("subscription" to subscription, "failures" to failures, "error" to error))
+
+    /** A subscription failed its last allowed attempt, or fell behind the log, and was disabled. Its deliveries list says what the receiver answered. */
+    fun changefeedSubscriptionDeadlettered(
+        subscription: String,
+        failures: Int,
+        error: String,
+    ) =
+        EventLog.emit("changefeed.subscription.deadlettered", Level.WARN, "webhook subscription dead-lettered", mapOf("subscription" to subscription, "failures" to failures, "error" to error))
+
+    /** A subscription was disabled because the subject it delivers as may no longer act on the graph. */
+    fun changefeedSubscriptionDisabled(
+        subscription: String,
+        reason: String,
+    ) =
+        EventLog.emit("changefeed.subscription.disabled", Level.WARN, "webhook subscription disabled", mapOf("subscription" to subscription, "reason" to reason), security = true)
+
+    /** A round of webhook deliveries or stream polling could not finish. The next round tries again. */
+    fun changefeedDispatchFailed(
+        task: String,
+        cause: Throwable,
+    ) =
+        EventLog.emit("changefeed.dispatch.failed", Level.WARN, "change feed round failed", mapOf("task" to task), cause = cause)
+
+    /** A client following the change stream fell further behind the head than allowed and was let go, told where the log begins so it can page to catch up. */
+    fun changefeedStreamLagged(
+        subject: String,
+        behind: Int,
+    ) =
+        EventLog.emit("changefeed.stream.lagged", Level.INFO, "change stream client lagged", mapOf("subject" to subject, "behind" to behind))
+
+    /** Events older than the change log's retention were removed by the archive (#33), and the oldest sequence moved past them. Names how many, and the cutoff. */
+    fun changefeedTrimmed(
+        removed: Int,
+        before: java.time.Instant,
+    ) =
+        EventLog.emit("changefeed.trimmed", Level.INFO, "change log trimmed", mapOf("removed" to removed, "before" to before))
+
     /** The link engine will resolve every cloud resource on a schedule, as a FULL run of link-engine. */
     fun linksScheduled(
         cron: String,

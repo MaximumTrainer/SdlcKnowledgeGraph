@@ -29,7 +29,9 @@ export const ONTOLOGY_COLOURS: Record<NodeType, string> = {
   ConnectorState: '#2d3748',
   ServicePrincipal: '#b794f4',
   NodeVersion: '#a0aec0',
-  OntologyMigration: '#1a202c'
+  OntologyMigration: '#1a202c',
+  ChangeEvent: '#285e61',
+  Subscription: '#744210'
 }
 
 /** For a type the server knows and this build does not yet: drawn, just not told apart. */

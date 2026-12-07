@@ -41,4 +41,7 @@
 # Incident.shortDescription confidential; and ServicePrincipal's kind, service or agent. A minor
 # bump: nothing was renamed or removed, and no data needs a migration, since a type without a label
 # is internal and a registration without a kind is a service.
-version: 1.10.0
+# 1.11.0 (#76) added the change feed's meta types: ChangeEvent, one committed change to the graph,
+# restricted, and Subscription, an outbound webhook on the feed, confidential. A minor bump: nothing
+# was renamed or removed, and no data needs a migration, since the log begins when this version runs.
+version: 1.11.0

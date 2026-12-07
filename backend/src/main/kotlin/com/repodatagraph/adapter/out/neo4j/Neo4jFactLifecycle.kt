@@ -4,6 +4,7 @@ import com.repodatagraph.domain.lifecycle.CurrentValidity
 import com.repodatagraph.domain.lifecycle.NodeHistory
 import com.repodatagraph.domain.lifecycle.NodeVersionView
 import com.repodatagraph.domain.lifecycle.RetiredReason
+import com.repodatagraph.domain.model.ChangeOp
 import com.repodatagraph.domain.model.NodeKey
 import com.repodatagraph.domain.ontology.OntologyRegistry
 import com.repodatagraph.domain.port.out.FactLifecycle
@@ -25,6 +26,7 @@ class Neo4jFactLifecycle(
     private val neo4jClient: Neo4jClient,
     private val cypher: CypherBuilder,
     private val registry: OntologyRegistry,
+    private val attribution: ChangeAttribution,
 ) : FactLifecycle {
     private val metaLabels: List<String> by lazy { registry.allNodeTypes().filter { it.meta }.map { it.name } }
 
@@ -42,6 +44,7 @@ class Neo4jFactLifecycle(
                   AND n.prov_validTo IS NULL
                   AND n.prov_ingestedAt < ${'$'}assertedBefore
                 $RETIRE
+                $LOG_RETIRED
                 RETURN count(n) AS closed
                 """.trimIndent(),
             ).bindAll(
@@ -51,7 +54,7 @@ class Neo4jFactLifecycle(
                     "closedAt" to ProvenanceMapper.storable(closedAt),
                     "reason" to reason.wireName,
                     "meta" to metaLabels,
-                ),
+                ) + attribution.current(sourceSystem),
             ).fetchAs(Long::class.javaObjectType)
             .one()
             .orElse(0L)
@@ -70,6 +73,7 @@ class Neo4jFactLifecycle(
                 CALL (n) {
                   WITH n WHERE n.prov_validTo IS NULL
                   $RETIRE
+                  $LOG_RETIRED
                 }
                 RETURN count(n) AS found
                 """.trimIndent(),
@@ -79,7 +83,7 @@ class Neo4jFactLifecycle(
                     "closedAt" to ProvenanceMapper.storable(at),
                     "reason" to reason.wireName,
                     "meta" to metaLabels,
-                ),
+                ) + attribution.current(null),
             ).fetchAs(Long::class.javaObjectType)
             .one()
             .orElse(0L) > 0L
@@ -162,5 +166,15 @@ class Neo4jFactLifecycle(
               SET r.prov_validTo = CASE WHEN r.prov_validFrom > ${'$'}closedAt THEN r.prov_validFrom ELSE ${'$'}closedAt END
             }
             """.trimIndent()
+
+        /**
+         * Logs `n`'s retirement (#76). The relationships it closes are not logged one by one: a
+         * reader of the feed knows a retired node's relationships ended with it.
+         */
+        val LOG_RETIRED =
+            ChangeLogCypher.emit(
+                "n",
+                "[" + ChangeLogCypher.nodeChange("'${ChangeOp.NODE_RETIRED.wireName}'", "labels(n)[0]", "n.key") + "]",
+            )
     }
 }

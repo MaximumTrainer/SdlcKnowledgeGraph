@@ -30,3 +30,4 @@ record, not an edit to the old one.
 | [0020](./0020-one-authorisation-policy-evaluated-in-process) | One authorisation policy, in Rego, evaluated inside the API | Accepted |
 | [0021](./0021-mcp-server-and-persisted-queries-in-the-api) | The MCP server and the agent query API live in the API, and ask it over loopback | Accepted |
 | [0022](./0022-context-packs-are-rendered-to-a-budget-by-rules) | Context packs are cut to a budget and written by rules, on the #96 endpoint | Accepted |
+| [0023](./0023-the-change-feed-is-logged-in-the-write-transaction) | The change feed is a log written in the write's own transaction | Accepted |

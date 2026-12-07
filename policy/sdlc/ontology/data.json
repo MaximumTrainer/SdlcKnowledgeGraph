@@ -1,5 +1,5 @@
 {
-  "version": "1.10.0",
+  "version": "1.11.0",
   "types": {
     "Repository": { "sensitivity": "internal", "properties": {} },
     "Team": { "sensitivity": "internal", "properties": {"email": "confidential"} },
@@ -22,7 +22,9 @@
     "ConnectorState": { "sensitivity": "internal", "properties": {} },
     "NodeVersion": { "sensitivity": "internal", "properties": {} },
     "OntologyMigration": { "sensitivity": "internal", "properties": {} },
-    "ServicePrincipal": { "sensitivity": "restricted", "properties": {} }
+    "ServicePrincipal": { "sensitivity": "restricted", "properties": {} },
+    "ChangeEvent": { "sensitivity": "restricted", "properties": {} },
+    "Subscription": { "sensitivity": "confidential", "properties": {} }
   },
   "edges": {
     "OWNED_BY": "internal",

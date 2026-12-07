@@ -162,6 +162,7 @@ internal object LifecycleResponses {
             "purged" to result.purged?.let(::counts),
             "file" to result.file,
             "syncRunId" to result.syncRunId,
+            "changeEventsTrimmed" to result.changeEventsTrimmed,
         ).filterValues { it != null }
 
     fun counts(counts: ArchiveCounts) = mapOf("nodes" to counts.nodes, "edges" to counts.edges)

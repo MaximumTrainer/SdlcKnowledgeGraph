@@ -1,5 +1,5 @@
 {
-  "ontologyVersion": "1.10.0",
+  "ontologyVersion": "1.11.0",
   "tools": [
     {
       "name": "describe_ontology",
@@ -52,7 +52,9 @@
               "ConnectorState",
               "NodeVersion",
               "OntologyMigration",
-              "ServicePrincipal"
+              "ServicePrincipal",
+              "ChangeEvent",
+              "Subscription"
             ],
             "description": "Only nodes of this type"
           },
@@ -130,7 +132,9 @@
               "ConnectorState",
               "NodeVersion",
               "OntologyMigration",
-              "ServicePrincipal"
+              "ServicePrincipal",
+              "ChangeEvent",
+              "Subscription"
             ],
             "description": "The node's type"
           },
@@ -286,7 +290,9 @@
                 "ConnectorState",
                 "NodeVersion",
                 "OntologyMigration",
-                "ServicePrincipal"
+                "ServicePrincipal",
+                "ChangeEvent",
+                "Subscription"
               ]
             },
             "description": "Only to these node types"
@@ -504,7 +510,9 @@
                 "ConnectorState",
                 "NodeVersion",
                 "OntologyMigration",
-                "ServicePrincipal"
+                "ServicePrincipal",
+                "ChangeEvent",
+                "Subscription"
               ]
             },
             "description": "Only reach these node types"
@@ -619,6 +627,71 @@
         "required": [
           "action"
         ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "watch_changes",
+      "title": "Watch the graph's changes",
+      "description": "A page of the graph's change log (#76): each change after the cursor, in order - what changed and how, the names of the properties that changed (never their values) and who changed it - and the cursor to ask from next. Keep the cursor and call again to follow the graph; with no cursor, the latest changes. A cursor older than the log is an error naming where to resync from.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The sequence to read after; the last page's nextCursor"
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "Repository",
+                "Team",
+                "Service",
+                "Pipeline",
+                "Artifact",
+                "Deployment",
+                "Environment",
+                "CloudResource",
+                "ConfigurationItem",
+                "ChangeRequest",
+                "Incident",
+                "Library",
+                "IacFile",
+                "Change",
+                "PullRequest",
+                "ExternalWorkItem",
+                "Ontology",
+                "SyncRun",
+                "ConnectorState",
+                "NodeVersion",
+                "OntologyMigration",
+                "ServicePrincipal",
+                "ChangeEvent",
+                "Subscription"
+              ]
+            },
+            "description": "Only changes to these node types, and to edges touching them"
+          },
+          "keyPrefix": {
+            "type": "string",
+            "description": "Only changes to a node, or an edge end, whose key starts with this"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "How many changes to answer, 1 to 1000 (default 100)"
+          }
+        },
         "additionalProperties": false
       },
       "annotations": {

@@ -53,6 +53,18 @@ class Neo4jSchemaInitializer(
             }
         }
 
+        // The change log (#76): one counter, and its events read by sequence and found by when.
+        neo4jClient
+            .query(
+                "CREATE CONSTRAINT changefeed_key IF NOT EXISTS FOR (n:${ChangeLogCypher.FEED_LABEL}) REQUIRE n.key IS UNIQUE",
+            ).run()
+        neo4jClient
+            .query("CREATE INDEX changeevent_sequence IF NOT EXISTS FOR (n:${ChangeLogCypher.LABEL}) ON (n.sequence)")
+            .run()
+        neo4jClient
+            .query("CREATE INDEX changeevent_occurred IF NOT EXISTS FOR (n:${ChangeLogCypher.LABEL}) ON (n.occurredAt)")
+            .run()
+
         LogEvents.ontologyConstraintsEnsured(registry.allNodeTypes().size)
     }
 }

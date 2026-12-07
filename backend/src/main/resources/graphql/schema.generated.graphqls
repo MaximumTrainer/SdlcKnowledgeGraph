@@ -711,6 +711,82 @@ type ServicePrincipalNode implements GraphNode {
   provenance: Provenance!
 }
 
+"""The values ChangeEvent.subjectKind may take."""
+enum ChangeEventSubjectKind {
+  user
+  service
+  agent
+  system
+}
+
+"""One change to the graph, in the order the changes were committed."""
+type ChangeEventNode implements GraphNode {
+  id: ID!
+  key: String!
+  """Its place in the log: gap-free, ever-increasing, the cursor a reader resumes from"""
+  sequence: Int!
+  """When the change was committed"""
+  occurredAt: String!
+  """What the change did, such as node.updated or edge.created"""
+  op: String!
+  """The type of the node changed, or of a relationship's from end"""
+  targetType: String!
+  """The key of the node changed, or of a relationship's from end"""
+  targetKey: String!
+  """The relationship's type, for a change to one"""
+  edgeType: String
+  """The id of the relationship's from end, for a change to one"""
+  edgeFromId: String
+  """The id of the relationship's to end, for a change to one"""
+  edgeToId: String
+  """The names of the properties that changed; never their values"""
+  changedProperties: [String!]!
+  """Who made the change: a user, a service principal, or system"""
+  subjectId: String!
+  """What kind of subject made the change. One of ChangeEventSubjectKind."""
+  subjectKind: String!
+  """The source system the write stated"""
+  sourceSystem: String
+  """The sync run that made the change, where one did"""
+  syncRunId: String
+  provenance: Provenance!
+}
+
+"""A webhook the change feed is delivered to, filtered and signed, from a cursor."""
+type SubscriptionNode implements GraphNode {
+  id: ID!
+  key: String!
+  """What its creator calls it"""
+  name: String!
+  """Where batches are posted: https, and never inside the network"""
+  url: String!
+  """False once it is dead-lettered or its owner may no longer act"""
+  enabled: Boolean!
+  """The subject that created it, and that its batches are read as"""
+  createdBy: String!
+  """When its creator subscribed it to the feed"""
+  createdAt: String!
+  """The sequence of the last event delivered, or passed over by its filters"""
+  lastDeliveredSequence: Int!
+  """Attempts that have failed in a row since the last delivery"""
+  failures: Int
+  """When it was given up on after its last allowed attempt"""
+  deadLetteredAt: String
+  """When a failed batch is next tried, on the backoff schedule"""
+  nextAttemptAt: String
+  """The node types it follows; an edge touching one is followed too"""
+  types: [String!]
+  """The relationship types it follows"""
+  edgeTypes: [String!]
+  """The key prefix a followed node or relationship end has"""
+  keyPrefix: String
+  """The node whose neighbourhood it follows"""
+  nodeId: String
+  """How many hops out from nodeId it follows, 1 or 2"""
+  depth: Int
+  provenance: Provenance!
+}
+
 enum EdgeType {
   OWNED_BY
   OWNS_RESOURCE

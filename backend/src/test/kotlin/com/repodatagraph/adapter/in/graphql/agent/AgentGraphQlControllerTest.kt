@@ -92,7 +92,7 @@ class AgentGraphQlControllerTest {
     @BeforeEach
     fun policyAndFreshness() {
         whenever(policy.status()).thenReturn(
-            PolicyStatus("sdlc-authz", "sdlc-authz-1.1.0", Instant.EPOCH, "embedded-wasm", "UP", "closed", "classpath"),
+            PolicyStatus("sdlc-authz", "sdlc-authz-1.2.0", Instant.EPOCH, "embedded-wasm", "UP", "closed", "classpath"),
         )
         whenever(freshness.lag()).thenReturn(
             listOf(SourceLag("github", Duration.ofHours(1), Instant.EPOCH, Duration.ofSeconds(90), false)),
@@ -145,7 +145,7 @@ class AgentGraphQlControllerTest {
             .andExpect(jsonPath("$.data.owners.owners.length()").value(2))
             .andExpect(jsonPath("$.extensions.meta.persistedQueryId").value(whoOwnsId))
             .andExpect(jsonPath("$.extensions.meta.persistedQueryName").value("whoOwns"))
-            .andExpect(jsonPath("$.extensions.meta.policyRevision").value("sdlc-authz-1.1.0"))
+            .andExpect(jsonPath("$.extensions.meta.policyRevision").value("sdlc-authz-1.2.0"))
             .andExpect(jsonPath("$.extensions.meta.freshness.github").value(90))
             .andExpect(jsonPath("$.extensions.meta.truncatedByPolicy").value(1))
             .andExpect(jsonPath("$.extensions.meta.truncatedByLimit").value(1))

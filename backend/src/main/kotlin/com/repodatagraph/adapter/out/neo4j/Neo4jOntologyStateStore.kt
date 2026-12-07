@@ -3,6 +3,7 @@ package com.repodatagraph.adapter.out.neo4j
 import com.repodatagraph.domain.lifecycle.AppliedMigration
 import com.repodatagraph.domain.lifecycle.CompiledStatement
 import com.repodatagraph.domain.lifecycle.MigrationFile
+import com.repodatagraph.domain.model.ChangeOp
 import com.repodatagraph.domain.port.out.OntologyStateStore
 import org.neo4j.driver.Driver
 import org.neo4j.driver.Values
@@ -22,6 +23,7 @@ import java.time.Instant
 class Neo4jOntologyStateStore(
     private val neo4jClient: Neo4jClient,
     private val driver: Driver,
+    private val attribution: ChangeAttribution,
 ) : OntologyStateStore {
     override fun storedVersions(): List<String> =
         neo4jClient
@@ -62,7 +64,7 @@ class Neo4jOntologyStateStore(
                 tx
                     .run(
                         VERSION,
-                        Values.value(mapOf("version" to migration.version.toString(), "at" to ProvenanceMapper.storable(appliedAt))),
+                        Values.value(versionParameters(migration.version.toString(), appliedAt)),
                     ).consume()
                 tx.commit()
                 return AppliedMigration(migration.version.toString(), migration.name, migration.checksum, appliedAt, durationMs, false)
@@ -82,8 +84,13 @@ class Neo4jOntologyStateStore(
         at: Instant,
     ) {
         // Older versions are removed so exactly one node states which ontology the graph is on.
-        neo4jClient.query(VERSION).bindAll(mapOf("version" to version, "at" to ProvenanceMapper.storable(at))).run()
+        neo4jClient.query(VERSION).bindAll(versionParameters(version, at)).run()
     }
+
+    private fun versionParameters(
+        version: String,
+        at: Instant,
+    ): Map<String, Any?> = mapOf("version" to version, "at" to ProvenanceMapper.storable(at)) + attribution.current(ChangeLogCypher.SELF)
 
     private fun record(
         migration: MigrationFile,
@@ -106,6 +113,10 @@ class Neo4jOntologyStateStore(
     private companion object {
         const val NANOS_PER_MILLI = 1_000_000L
 
+        val ONTOLOGY_CHANGE =
+            "CASE WHEN known THEN [] ELSE [" +
+                ChangeLogCypher.nodeChange("'${ChangeOp.NODE_UPDATED.wireName}'", "'Ontology'", "\$version", "['version']") + "] END"
+
         val RECORD =
             """
             MERGE (m:OntologyMigration { key: ${'$'}version })
@@ -116,13 +127,21 @@ class Neo4jOntologyStateStore(
                 m.prov_validFrom = ${'$'}at, m.prov_confidence = 1.0, m.prov_inferred = false
             """.trimIndent()
 
+        /**
+         * The version the graph is on, and the change logged when it moves (#76, FR9): the Ontology
+         * node updated, naming its version, so a reader that caches the ontology knows to read it again.
+         */
         val VERSION =
             """
+            OPTIONAL MATCH (same:Ontology { version: ${'$'}version })
+            WITH same IS NOT NULL AS known
             MERGE (o:Ontology { version: ${'$'}version })
             SET o.loadedAt = ${'$'}at
-            WITH o
+            WITH o, known
             OPTIONAL MATCH (older:Ontology) WHERE older.version <> ${'$'}version
             DETACH DELETE older
+            WITH DISTINCT known
+            ${ChangeLogCypher.emit("known", ONTOLOGY_CHANGE)}
             """.trimIndent()
     }
 }

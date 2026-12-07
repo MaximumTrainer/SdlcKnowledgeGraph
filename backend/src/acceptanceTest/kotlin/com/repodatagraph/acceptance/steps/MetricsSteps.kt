@@ -61,6 +61,11 @@ class MetricsSteps(
         assertThat(series.single().value).isEqualTo(value.toDouble())
     }
 
+    @Then("the scrape has a {string} series")
+    fun theScrapeHasAnySeries(name: String) {
+        assertThat(scraped.map { it.name }).describedAs("series in the scrape").contains(name)
+    }
+
     @Then("the scrape has a {string} series with label {string} set to {string}")
     fun theScrapeHasASeries(
         name: String,

@@ -195,6 +195,7 @@ class NodeMergeService(
             when {
                 type == ServicePrincipal.NODE_TYPE -> ManagedNodeTypeException(type, ServicePrincipal.API_PATH)
                 type in LIFECYCLE_MANAGED -> ManagedNodeTypeException(type, LIFECYCLE_API_PATH)
+                type in NodeService.CHANGE_FEED_MANAGED -> ManagedNodeTypeException(type, NodeService.CHANGE_FEED_MANAGED.getValue(type))
                 nodeType.meta -> InvalidMergeException("a $type is one of the graph's own records, and is never merged")
                 else -> null
             }

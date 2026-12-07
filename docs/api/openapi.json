@@ -179,6 +179,113 @@
         "required" : [ "changes", "id", "uri" ],
         "type" : "object"
       },
+      "ChangeEvent" : {
+        "description" : "One change to the graph: what changed and how, never the values",
+        "properties" : {
+          "changedProperties" : {
+            "description" : "The names of the properties that changed; never their values",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "edge" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/Edge"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "filterTruncated" : {
+            "description" : "True when a neighbourhood filter let this through because its walk was cut short",
+            "type" : [ "boolean", "null" ]
+          },
+          "occurredAt" : {
+            "description" : "When the change was committed",
+            "example" : "2026-12-01T10:00:00Z",
+            "type" : "string"
+          },
+          "op" : {
+            "description" : "What the change did",
+            "enum" : [ "node.created", "node.updated", "node.retired", "node.restored", "node.deleted", "edge.created", "edge.updated", "edge.deleted", "proposal.accepted", "proposal.rejected" ],
+            "type" : "string"
+          },
+          "sequence" : {
+            "description" : "Its place in the log: gap-free, ever-increasing, the cursor to resume from",
+            "example" : 42,
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sourceSystem" : {
+            "description" : "The source system the write stated",
+            "example" : "github",
+            "type" : [ "string", "null" ]
+          },
+          "subjectId" : {
+            "description" : "Who made the change",
+            "example" : "dan",
+            "type" : "string"
+          },
+          "subjectKind" : {
+            "description" : "What kind of subject made it",
+            "enum" : [ "user", "service", "agent", "system" ],
+            "type" : "string"
+          },
+          "syncRunId" : {
+            "description" : "The sync run that made the change, where one did",
+            "type" : [ "string", "null" ]
+          },
+          "targetKey" : {
+            "description" : "The key of the node changed, or of an edge's from end",
+            "example" : "github.com/acme/payments",
+            "type" : "string"
+          },
+          "targetType" : {
+            "description" : "The type of the node changed, or of an edge's from end",
+            "example" : "Repository",
+            "type" : "string"
+          }
+        },
+        "required" : [ "changedProperties", "occurredAt", "op", "sequence", "subjectId", "subjectKind", "targetKey", "targetType" ],
+        "type" : "object"
+      },
+      "ChangeFiltersDto" : {
+        "properties" : {
+          "depth" : {
+            "description" : "Hops of nodeId's neighbourhood followed, 1 or 2",
+            "example" : 1,
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "edgeTypes" : {
+            "description" : "Edge types followed",
+            "example" : [ "DEPENDS_ON" ],
+            "items" : {
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
+          },
+          "keyPrefix" : {
+            "description" : "A key prefix a followed node, or an edge end, has",
+            "example" : "github.com/acme/",
+            "type" : [ "string", "null" ]
+          },
+          "nodeId" : {
+            "description" : "A node whose neighbourhood is followed, Type:key",
+            "example" : "Service:payments-api",
+            "type" : [ "string", "null" ]
+          },
+          "types" : {
+            "description" : "Node types followed, and edges touching them",
+            "example" : [ "Repository" ],
+            "items" : {
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "ChangeImpactRequest" : {
         "properties" : {
           "depth" : {
@@ -265,6 +372,38 @@
           }
         },
         "required" : [ "changeScope", "depth", "hits", "limit", "matchedPaths", "pathFilter", "repository", "scoring", "truncated" ],
+        "type" : "object"
+      },
+      "ChangePage" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ChangeEvent"
+            },
+            "type" : "array"
+          },
+          "latestSequence" : {
+            "description" : "The newest sequence in the log",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "nextCursor" : {
+            "description" : "The sequence to ask from next: the last event read, whether or not it was kept",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "oldestSequence" : {
+            "description" : "The oldest sequence the log still keeps; a cursor before it is expired",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "truncatedByPolicy" : {
+            "description" : "How many events this page read and the policy withheld from the reader",
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "items", "latestSequence", "nextCursor", "oldestSequence", "truncatedByPolicy" ],
         "type" : "object"
       },
       "ChangeRef" : {
@@ -774,6 +913,54 @@
         "required" : [ "codeowners", "defaultBranch", "topics", "url" ],
         "type" : "object"
       },
+      "DeliveryAttempt" : {
+        "properties" : {
+          "attemptedAt" : {
+            "type" : "string"
+          },
+          "deliveryId" : {
+            "description" : "The batch's idempotency key, the same on every attempt at it (X-Sdlc-Delivery-Id)",
+            "type" : "string"
+          },
+          "error" : {
+            "description" : "Why the attempt failed",
+            "type" : [ "string", "null" ]
+          },
+          "responseCode" : {
+            "description" : "The receiver's HTTP status; absent when it could not be reached",
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "sequence" : {
+            "description" : "The last sequence in the batch",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sequenceRange" : {
+            "description" : "The batch's first and last sequence (X-Sdlc-Sequence-Range)",
+            "example" : "13-14",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "delivered", "failed" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "attemptedAt", "deliveryId", "sequence", "sequenceRange", "status" ],
+        "type" : "object"
+      },
+      "DeliveryListResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DeliveryAttempt"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "items" ],
+        "type" : "object"
+      },
       "Deployment" : {
         "properties" : {
           "artifactId" : {
@@ -890,6 +1077,21 @@
           }
         },
         "required" : [ "since" ],
+        "type" : "object"
+      },
+      "Edge" : {
+        "properties" : {
+          "fromId" : {
+            "type" : "string"
+          },
+          "toId" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "fromId", "toId", "type" ],
         "type" : "object"
       },
       "EdgeListResponse" : {
@@ -2559,6 +2761,15 @@
         "required" : [ "name" ],
         "type" : "object"
       },
+      "SseEmitter" : {
+        "properties" : {
+          "timeout" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "SubgraphEdgeResponse" : {
         "properties" : {
           "confidence" : {
@@ -2617,6 +2828,92 @@
           }
         },
         "required" : [ "distance", "id", "key", "label", "props", "provenance", "type" ],
+        "type" : "object"
+      },
+      "Subscription" : {
+        "properties" : {
+          "createdAt" : {
+            "type" : "string"
+          },
+          "createdBy" : {
+            "description" : "Who created it, and whom its batches are read as",
+            "type" : "string"
+          },
+          "deadLetteredAt" : {
+            "description" : "When it was given up on, after its last allowed attempt",
+            "type" : [ "string", "null" ]
+          },
+          "enabled" : {
+            "description" : "False once it is dead-lettered, or its owner may no longer act",
+            "type" : "boolean"
+          },
+          "failures" : {
+            "description" : "Attempts failed in a row since the last delivery",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "filters" : {
+            "$ref" : "#/components/schemas/ChangeFiltersDto"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "lastDeliveredSequence" : {
+            "description" : "The last sequence delivered, or passed over by its filters",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "nextAttemptAt" : {
+            "description" : "When a failed batch is next tried",
+            "type" : [ "string", "null" ]
+          },
+          "secret" : {
+            "description" : "The secret batches are signed with; shown once, when the subscription is created",
+            "type" : [ "string", "null" ]
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "createdBy", "enabled", "failures", "filters", "id", "lastDeliveredSequence", "name", "url" ],
+        "type" : "object"
+      },
+      "SubscriptionListResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Subscription"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "items" ],
+        "type" : "object"
+      },
+      "SubscriptionRequest" : {
+        "properties" : {
+          "filters" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ChangeFiltersDto"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "name" : {
+            "description" : "What to call it",
+            "example" : "ops-hook",
+            "type" : "string"
+          },
+          "url" : {
+            "description" : "Where to post batches: https, and not inside the network",
+            "example" : "https://hooks.example.com/sdlc",
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "url" ],
         "type" : "object"
       },
       "SyncAccepted" : {
@@ -3070,7 +3367,7 @@
     "/api/v1/agent/queries" : {
       "get" : {
         "description" : "POST one to /graphql/agent as {\"id\": \"<id or name>\", \"variables\": {...}}, or in the Apollo APQ form {\"extensions\": {\"persistedQuery\": {\"version\": 1, \"sha256Hash\": \"<id>\"}}}.",
-        "operationId" : "list_2",
+        "operationId" : "list_3",
         "responses" : {
           "200" : {
             "content" : {
@@ -3087,9 +3384,178 @@
         "tags" : [ "Agents" ]
       }
     },
+    "/api/v1/changes" : {
+      "get" : {
+        "description" : "Each change after `cursor` (exclusive), in sequence order: what changed and how, the names of the properties that changed - never their values - and who changed it. Without a cursor, from the first change at or after `since`; without either, the last `limit` changes. The reader's filters apply first, then the policy as the reader: a change to something the reader may not see is left out and counted in `truncatedByPolicy`. `nextCursor` is where to ask from next. A cursor older than the log is 410 with `oldestSequence`: resync from a full read, then follow from the head.",
+        "operationId" : "changes",
+        "parameters" : [ {
+          "description" : "The sequence to read after; events with a greater sequence are returned",
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "description" : "Without a cursor, start at the first change at or after this instant (ISO-8601)",
+          "in" : "query",
+          "name" : "since",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "How many changes, 1 to 1000 (default 100)",
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "description" : "Comma-separated node types: changes to nodes of these types, and to edges touching one",
+          "in" : "query",
+          "name" : "types",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Comma-separated edge types: changes to edges of these types",
+          "in" : "query",
+          "name" : "edgeTypes",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Changes to a node, or an edge end, whose key starts with this",
+          "in" : "query",
+          "name" : "keyPrefix",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Changes on this node (Type:key) and its neighbourhood",
+          "in" : "query",
+          "name" : "nodeId",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "How many hops of nodeId's neighbourhood, 1 or 2 (default 1)",
+          "in" : "query",
+          "name" : "depth",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ChangePage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "A page of the graph's changes after a cursor",
+        "tags" : [ "Change feed" ]
+      }
+    },
+    "/api/v1/changes/stream" : {
+      "get" : {
+        "description" : "Each change as an event whose id is its sequence, whose name is its op and whose data is the change as a page carries it, filtered as a page is and by the policy as the reader. Reconnect with `Last-Event-ID` to resume after the last event received. A `: heartbeat` comment keeps a quiet stream open; at the stream's maximum duration a `reconnect` event asks the client to connect again (and be authorised again); a client further behind than the stream allows receives `lagged` naming `oldestAvailable`, and should page to catch up. A cursor older than the log is 410 before the stream opens.",
+        "operationId" : "stream",
+        "parameters" : [ {
+          "description" : "The sequence of the last event the client received, as SSE sends it on reconnecting",
+          "in" : "header",
+          "name" : "Last-Event-ID",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "The sequence to stream after, when there is no Last-Event-ID; the head when neither",
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "since",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "types",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "edgeTypes",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "keyPrefix",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "nodeId",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "depth",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/event-stream" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SseEmitter"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Follow the graph's changes as Server-Sent Events",
+        "tags" : [ "Change feed" ]
+      }
+    },
     "/api/v1/connectors" : {
       "get" : {
-        "operationId" : "list_1",
+        "operationId" : "list_2",
         "responses" : {
           "200" : {
             "content" : {
@@ -3396,7 +3862,7 @@
         "tags" : [ "Edges" ]
       },
       "post" : {
-        "operationId" : "create_1",
+        "operationId" : "create_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -4417,7 +4883,7 @@
     },
     "/api/v1/nodes/{type}" : {
       "get" : {
-        "operationId" : "list",
+        "operationId" : "list_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "type",
@@ -4458,7 +4924,7 @@
         "tags" : [ "Nodes" ]
       },
       "post" : {
-        "operationId" : "create",
+        "operationId" : "create_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "type",
@@ -5439,6 +5905,110 @@
         "tags" : [ "Service principals" ]
       }
     },
+    "/api/v1/subscriptions" : {
+      "get" : {
+        "description" : "Never with a secret.",
+        "operationId" : "list",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SubscriptionListResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The caller's subscriptions; an administrator's are everyone's",
+        "tags" : [ "Change feed" ]
+      },
+      "post" : {
+        "description" : "Batches of the feed after the head of the log, filtered as `GET /api/v1/changes` filters and read as the creator, are posted to `url` signed with the secret this answer shows, once. The url must use https and must not resolve inside the network the API runs in. Every problem with the request is named at once (400).",
+        "operationId" : "create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SubscriptionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Subscription"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Subscribe a webhook to the change feed",
+        "tags" : [ "Change feed" ]
+      }
+    },
+    "/api/v1/subscriptions/{id}" : {
+      "delete" : {
+        "description" : "Its secret and its delivery attempts go with it.",
+        "operationId" : "delete_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Remove a subscription",
+        "tags" : [ "Change feed" ]
+      }
+    },
+    "/api/v1/subscriptions/{id}/deliveries" : {
+      "get" : {
+        "operationId" : "deliveries",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeliveryListResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "A subscription's recent delivery attempts, newest first",
+        "tags" : [ "Change feed" ]
+      }
+    },
     "/api/v1/sync-runs" : {
       "get" : {
         "operationId" : "listSyncRuns",
@@ -5658,6 +6228,9 @@
   }, {
     "description" : "Engineering knowledge graph queries",
     "name" : "Graph Queries"
+  }, {
+    "description" : "The graph's changes, in order, as a page, a stream or webhooks",
+    "name" : "Change feed"
   }, {
     "description" : "Push ingestion from systems of record",
     "name" : "Webhooks"

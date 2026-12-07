@@ -20,7 +20,19 @@ class YamlOntologyLoaderMetaTest {
                 .map { it.name }
                 .toSet()
 
-        assertEquals(setOf("Ontology", "SyncRun", "ConnectorState", "ServicePrincipal", "NodeVersion", "OntologyMigration"), meta)
+        assertEquals(
+            setOf(
+                "Ontology",
+                "SyncRun",
+                "ConnectorState",
+                "ServicePrincipal",
+                "NodeVersion",
+                "OntologyMigration",
+                "ChangeEvent",
+                "Subscription",
+            ),
+            meta,
+        )
     }
 
     @Test
