@@ -1,0 +1,2206 @@
+{
+  "ontologyVersion": "1.10.0",
+  "tools": [
+    {
+      "name": "describe_ontology",
+      "title": "Describe the ontology",
+      "description": "The ontology this graph is typed by: every node type with its properties, every edge type with the types it joins, the sources and templates, and the persisted queries an agent may run. Call it first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "find_node",
+      "title": "Find nodes by name",
+      "description": "Search the graph for nodes whose name or key holds the text, case-insensitive, nearest match first. Use it when you know roughly what a thing is called but not its id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Part of the node's name or key"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "Repository",
+              "Team",
+              "Service",
+              "Pipeline",
+              "Artifact",
+              "Deployment",
+              "Environment",
+              "CloudResource",
+              "ConfigurationItem",
+              "ChangeRequest",
+              "Incident",
+              "Library",
+              "IacFile",
+              "Change",
+              "PullRequest",
+              "ExternalWorkItem",
+              "Ontology",
+              "SyncRun",
+              "ConnectorState",
+              "NodeVersion",
+              "OntologyMigration",
+              "ServicePrincipal"
+            ],
+            "description": "Only nodes of this type"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "How many to answer, 1 to 50 (default 20)"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "resolve_node",
+      "title": "Resolve an identifier to a node",
+      "description": "Resolve an identifier in any form a system writes it to the one node it names: a node id (Type:key), a git remote (git@github.com:org/repo.git, https://...), a cloud ARN, a ServiceNow sys_id or number, or a bare key.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "description": "The identifier, as you were given it"
+          }
+        },
+        "required": [
+          "identifier"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_node",
+      "title": "Get a node",
+      "description": "One node by its type and key: its properties, its provenance (source, when observed, confidence) and its freshness. With asOf, the node as the graph held it then.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "Repository",
+              "Team",
+              "Service",
+              "Pipeline",
+              "Artifact",
+              "Deployment",
+              "Environment",
+              "CloudResource",
+              "ConfigurationItem",
+              "ChangeRequest",
+              "Incident",
+              "Library",
+              "IacFile",
+              "Change",
+              "PullRequest",
+              "ExternalWorkItem",
+              "Ontology",
+              "SyncRun",
+              "ConnectorState",
+              "NodeVersion",
+              "OntologyMigration",
+              "ServicePrincipal"
+            ],
+            "description": "The node's type"
+          },
+          "key": {
+            "type": "string",
+            "description": "The node's key: the part of its id after the first ':'"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time",
+            "description": "An instant in the past to read the node as of (ISO-8601)"
+          }
+        },
+        "required": [
+          "type",
+          "key"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_edges",
+      "title": "List a node's edges",
+      "description": "The edges into, out of or on both sides of a node, each with the node at its other end and its provenance.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "nodeId": {
+            "type": "string",
+            "description": "A node's id, Type:key, as every answer writes it (e.g. Repository:github.com/acme/payments)"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "out",
+              "in",
+              "both"
+            ],
+            "description": "Which edges: out of the node, into it, or both (default both)"
+          },
+          "edgeType": {
+            "type": "string",
+            "enum": [
+              "OWNED_BY",
+              "OWNS_RESOURCE",
+              "CANDIDATE_LINK",
+              "DEPENDS_ON",
+              "CONTAINS_IAC",
+              "HAS_PIPELINE",
+              "RELATES_TO_CI",
+              "AFFECTS",
+              "CAUSED_BY",
+              "BUILT_FROM",
+              "DEPLOYED_TO",
+              "TO_ENVIRONMENT",
+              "PROVIDES",
+              "INTRODUCED_IN",
+              "MERGES",
+              "CONTAINS",
+              "IMPLEMENTS",
+              "TRACKED_IN",
+              "PRODUCED"
+            ],
+            "description": "Only edges of this type"
+          }
+        },
+        "required": [
+          "nodeId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "traverse",
+      "title": "Traverse the graph",
+      "description": "The neighbourhood of a node: every node and edge within depth hops, optionally only along the edge types and to the node types named.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "startId": {
+            "type": "string",
+            "description": "A node's id, Type:key, as every answer writes it (e.g. Repository:github.com/acme/payments)"
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3,
+            "description": "How many hops, 1 to 3 (default 1)"
+          },
+          "edgeTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "OWNED_BY",
+                "OWNS_RESOURCE",
+                "CANDIDATE_LINK",
+                "DEPENDS_ON",
+                "CONTAINS_IAC",
+                "HAS_PIPELINE",
+                "RELATES_TO_CI",
+                "AFFECTS",
+                "CAUSED_BY",
+                "BUILT_FROM",
+                "DEPLOYED_TO",
+                "TO_ENVIRONMENT",
+                "PROVIDES",
+                "INTRODUCED_IN",
+                "MERGES",
+                "CONTAINS",
+                "IMPLEMENTS",
+                "TRACKED_IN",
+                "PRODUCED"
+              ]
+            },
+            "description": "Only along these edge types"
+          },
+          "nodeTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "Repository",
+                "Team",
+                "Service",
+                "Pipeline",
+                "Artifact",
+                "Deployment",
+                "Environment",
+                "CloudResource",
+                "ConfigurationItem",
+                "ChangeRequest",
+                "Incident",
+                "Library",
+                "IacFile",
+                "Change",
+                "PullRequest",
+                "ExternalWorkItem",
+                "Ontology",
+                "SyncRun",
+                "ConnectorState",
+                "NodeVersion",
+                "OntologyMigration",
+                "ServicePrincipal"
+              ]
+            },
+            "description": "Only to these node types"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "out",
+              "in",
+              "both"
+            ],
+            "description": "Which way to walk (default both)"
+          }
+        },
+        "required": [
+          "startId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "blast_radius",
+      "title": "Blast radius of a change",
+      "description": "Every node a change to this one reaches, with the path, distance and confidence that explain each, along the edges the ontology says propagate impact.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "nodeId": {
+            "type": "string",
+            "description": "A node's id, Type:key, as every answer writes it (e.g. Repository:github.com/acme/payments)"
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "How many hops, 1 to 5 (default 3)"
+          },
+          "minConfidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "The least confidence a path may have, 0 to 1 (default 0.5)"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "downstream",
+              "upstream"
+            ],
+            "description": "downstream (default): what it affects; upstream: what affects it"
+          }
+        },
+        "required": [
+          "nodeId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "who_owns",
+      "title": "Who owns a node",
+      "description": "The teams that own a node, directly or through what it belongs to, with the path that says so and its confidence.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "nodeId": {
+            "type": "string",
+            "description": "A node's id, Type:key, as every answer writes it (e.g. Repository:github.com/acme/payments)"
+          }
+        },
+        "required": [
+          "nodeId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "why_deploy_failed",
+      "title": "Why a deployment failed",
+      "description": "Why a deployment failed: its lineage from commit to environment, the last success before it, and the dependencies deployed in between.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "deploymentId": {
+            "type": "string",
+            "description": "The deployment's id, Deployment:key"
+          }
+        },
+        "required": [
+          "deploymentId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "context_pack",
+      "title": "Build a context pack",
+      "description": "A ranked, budgeted subgraph around a node, shaped by a template, with a citation for every node and edge: the context to reason about a change, an incident or an owner from.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "startId": {
+            "type": "string",
+            "description": "A node's id, Type:key, as every answer writes it (e.g. Repository:github.com/acme/payments)"
+          },
+          "template": {
+            "type": "string",
+            "enum": [
+              "change-impact",
+              "incident-triage",
+              "data-consumers"
+            ],
+            "description": "The template that shapes the pack"
+          },
+          "budget": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "The most nodes the pack may hold"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time",
+            "description": "An instant in the past to build the pack as of (ISO-8601)"
+          }
+        },
+        "required": [
+          "startId",
+          "template"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "evaluate_policy",
+      "title": "May an agent take an action",
+      "description": "Ask the agent-actions policy whether an action (such as rollback) may be taken on the facts it rests on, and why.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "The action, such as rollback"
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "A node id"
+            },
+            "description": "The ids of the facts the action rests on"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "upsert_Repository",
+      "title": "Create or update a Repository",
+      "description": "A git repository, the anchor for most of the graph. Creates the Repository, or replaces the properties of the one with the same key. Needs graph:write and a role that may create or update it.",
+      "nodeType": "Repository",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "props": {
+            "type": "object",
+            "description": "The Repository's properties. Its key is made from host, org, name.",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "The git remote, in any form; stored canonicalised as https://host/org/name",
+                "examples": [
+                  "https://github.com/acme/payments",
+                  "git@github.com:acme/payments.git"
+                ]
+              },
+              "host": {
+                "type": "string",
+                "description": "Host of the remote, e.g. github.com. Derived from url",
+                "examples": [
+                  "github.com"
+                ]
+              },
+              "org": {
+                "type": "string",
+                "description": "Owning organisation or user. Derived from url",
+                "examples": [
+                  "acme"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "description": "Repository name within its organisation. Derived from url",
+                "examples": [
+                  "payments"
+                ]
+              },
+              "defaultBranch": {
+                "type": "string",
+                "description": "The branch changes are merged into",
+                "examples": [
+                  "main"
+                ]
+              },
+              "topics": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Topics the forge lists for the repository; may be empty",
+                "examples": [
+                  [
+                    "billing",
+                    "payments"
+                  ]
+                ]
+              },
+              "codeowners": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Owners named in its CODEOWNERS file, as written there",
+                "examples": [
+                  [
+                    "@acme/payments",
+                    "@acme/platform"
+                  ]
+                ]
+              },
+              "serviceId": {
+                "type": "string",
+                "description": "The service it provides, as an id, from before the PROVIDES edge Deprecated since 1.3.0; use PROVIDES.",
+                "examples": [
+                  "payments-api"
+                ],
+                "deprecated": true
+              },
+              "language": {
+                "type": "string",
+                "description": "Its main language, as the forge detects it",
+                "examples": [
+                  "Kotlin"
+                ]
+              },
+              "description": {
+                "type": "string",
+                "description": "The one-line description the forge shows for it",
+                "examples": [
+                  "Card payments and refunds"
+                ]
+              },
+              "visibility": {
+                "type": "string",
+                "description": "Who may read it, as the forge reports it",
+                "enum": [
+                  "public",
+                  "private",
+                  "internal"
+                ],
+                "examples": [
+                  "private"
+                ]
+              },
+              "packageNames": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Package names this repository publishes",
+                "examples": [
+                  [
+                    "@acme/payments-client"
+                  ]
+                ]
+              },
+              "forkOf": {
+                "type": "string",
+                "description": "Key of the repository this one was forked from, where it is a fork",
+                "examples": [
+                  "github.com/upstream/payments"
+                ]
+              },
+              "provider": {
+                "type": "string",
+                "description": "Who assigns providerId. Derived from url on github.com and gitlab.com",
+                "enum": [
+                  "github",
+                  "gitlab",
+                  "other"
+                ],
+                "examples": [
+                  "github"
+                ]
+              },
+              "providerId": {
+                "type": "string",
+                "description": "The provider's stable id for the repository, such as GitHub's numeric repository id",
+                "examples": [
+                  "123456789"
+                ]
+              }
+            },
+            "required": [
+              "url",
+              "defaultBranch",
+              "topics",
+              "codeowners"
+            ],
+            "additionalProperties": false
+          },
+          "sourceSystem": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "github",
+              "github-actions",
+              "servicenow",
+              "aws",
+              "link-engine",
+              "dogfood-seed",
+              "sdlc-knowledge-graph"
+            ],
+            "description": "The source the fact is stated as (default manual); the policy decides who may"
+          }
+        },
+        "required": [
+          "props"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "upsert_Team",
+      "title": "Create or update a Team",
+      "description": "A group that owns repositories, services or infrastructure. Creates the Team, or replaces the properties of the one with the same key. Needs graph:write and a role that may create or update it.",
+      "nodeType": "Team",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "props": {
+            "type": "object",
+            "description": "The Team's properties. Its key is made from name.",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The team's name as its organisation spells it, or host/org/slug from GitHub",
+                "examples": [
+                  "platform",
+                  "github.com/acme/payments-team"
+                ]
+              },
+              "email": {
+                "type": "string",
+                "format": "email",
+                "description": "An address that reaches the whole team",
+                "examples": [
+                  "platform@acme.example"
+                ]
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "sourceSystem": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "github",
+              "github-actions",
+              "servicenow",
+              "aws",
+              "link-engine",
+              "dogfood-seed",
+              "sdlc-knowledge-graph"
+            ],
+            "description": "The source the fact is stated as (default manual); the policy decides who may"
+          }
+        },
+        "required": [
+          "props"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "upsert_Service",
+      "title": "Create or update a Service",
+      "description": "A running logical component, which may span more than one repository. Creates the Service, or replaces the properties of the one with the same key. Needs graph:write and a role that may create or update it.",
+      "nodeType": "Service",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "props": {
+            "type": "object",
+            "description": "The Service's properties. Its key is made from name.",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The service's name, unique across the organisation",
+                "examples": [
+                  "payments-api"
+                ]
+              },
+              "description": {
+                "type": "string",
+                "description": "What the service does, in a sentence",
+                "examples": [
+                  "Takes card payments"
+                ]
+              },
+              "tier": {
+                "type": "string",
+                "description": "Criticality tier, platinum the most critical",
+                "enum": [
+                  "platinum",
+                  "gold",
+                  "silver",
+                  "bronze"
+                ],
+                "examples": [
+                  "gold"
+                ]
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "sourceSystem": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "github",
+              "github-actions",
+              "servicenow",
+              "aws",
+              "link-engine",
+              "dogfood-seed",
+              "sdlc-knowledge-graph"
+            ],
+            "description": "The source the fact is stated as (default manual); the policy decides who may"
+          }
+        },
+        "required": [
+          "props"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "upsert_Pipeline",
+      "title": "Create or update a Pipeline",
+      "description": "A CI/CD workflow definition. Creates the Pipeline, or replaces the properties of the one with the same key. Needs graph:write and a role that may create or update it.",
+      "nodeType": "Pipeline",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "props": {
+            "type": "object",
+            "description": "The Pipeline's properties. Its key is made from provider, repoKey, workflowPath.",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "description": "The CI system that runs it",
+                "enum": [
+                  "github-actions",
+                  "gitlab-ci",
+                  "azure-pipelines",
+                  "jenkins",
+                  "other"
+                ],
+                "examples": [
+                  "github-actions"
+                ]
+              },
+              "repoKey": {
+                "type": "string",
+                "description": "Key of the repository holding the workflow",
+                "examples": [
+                  "github.com/acme/payments"
+                ]
+              },
+              "workflowPath": {
+                "type": "string",
+                "description": "Path of the workflow file in that repository",
+                "examples": [
+                  ".github/workflows/ci.yml"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "description": "The workflow's display name, or its file name",
+                "examples": [
+                  "CI"
+                ]
+              },
+              "repoId": {
+                "type": "string",
+                "description": "Key of the repository holding the workflow, from before repoKey Deprecated since 1.3.0; use repoKey.",
+                "examples": [
+                  "github.com/acme/payments"
+                ],
+                "deprecated": true
+              },
+              "lastRunStatus": {
+                "type": "string",
+                "description": "How its most recent run ended, as far as the graph was told",
+                "enum": [
+                  "success",
+                  "failure",
+                  "cancelled",
+                  "in_progress",
+                  "unknown"
+                ],
+                "examples": [
+                  "success"
+                ]
+              }
+            },
+            "required": [
+              "provider",
+              "name",
+              "repoId"
+            ],
+            "additionalProperties": false
+          },
+          "sourceSystem": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "github",
+              "github-actions",
+              "servicenow",
+              "aws",
+              "link-engine",
+              "dogfood-seed",
+              "sdlc-knowledge-graph"
+            ],
+            "description": "The source the fact is stated as (default manual); the policy decides who may"
+          }
+        },
+        "required": [
+          "props"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "upsert_Artifact",
+      "title": "Create or update a Artifact",
+      "description": "A built, addressable output such as a container image. Creates the Artifact, or replaces the properties of the one with the same key. Needs graph:write and a role that may create or update it.",
+      "nodeType": "Artifact",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "props": {
+            "type": "object",
+            "description": "The Artifact's properties. Its key is made from registry, name, digest.",
+            "properties": {
+              "registry": {
+                "type": "string",
+                "description": "The registry host it is published to, e.g. ghcr.io",
+                "examples": [
+                  "ghcr.io"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "description": "Its name in the registry, without the host",
+                "examples": [
+                  "acme/payments"
+                ]
+              },
+              "digest": {
+                "type": "string",
+                "description": "Immutable content digest, preferred for identity",
+                "examples": [
+                  "sha256:7d865e959b2466918c9863afca942d0fb89d7c9ac0c99bafc3749504ded97730"
+                ]
+              },
+              "version": {
+                "type": "string",
+                "description": "The tag or version it was published as, or its digest",
+                "examples": [
+                  "1.4.2"
+                ]
+              },
+              "commitSha": {
+                "type": "string",
+                "description": "The commit it was built from",
+                "examples": [
+                  "9fceb02d0ae598e95dc970b74767f19372d61af8"
+                ]
+              },
+              "repoId": {
+                "type": "string",
+                "description": "Key of the repository it was built from, from before BUILT_FROM Deprecated since 1.3.0; use BUILT_FROM.",
+                "examples": [
+                  "github.com/acme/payments"
+                ],
+                "deprecated": true
+              },
+              "artifactType": {
+                "type": "string",
+                "description": "What kind of artifact it is",
+                "enum": [
+                  "container-image",
+                  "jar",
+                  "npm-package",
+                  "python-wheel",
+                  "helm-chart",
+                  "terraform-module",
+                  "binary",
+                  "other"
+                ],
+                "examples": [
+                  "container-image"
+                ]
+              },
+              "identityQuality": {
+                "type": "string",
+                "description": "How sure its key is: digest, or version-only when it is keyed name:version for want of one. Derived",
+                "enum": [
+                  "digest",
+                  "version-only"
+                ],
+                "examples": [
+                  "digest"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "version",
+              "artifactType"
+            ],
+            "additionalProperties": false
+          },
+          "sourceSystem": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "github",
+              "github-actions",
+              "servicenow",
+              "aws",
+              "link-engine",
+              "dogfood-seed",
+              "sdlc-knowledge-graph"
+            ],
+            "description": "The source the fact is stated as (default manual); the policy decides who may"
+          }
+        },
+        "required": [
+          "props"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "upsert_Deployment",
+      "title": "Create or update a Deployment",
+      "description": "One event of putting an artifact into an environment. Creates the Deployment, or replaces the properties of the one with the same key. Needs graph:write and a role that may create or update it.",
+      "nodeType": "Deployment",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "props": {
+            "type": "object",
+            "description": "The Deployment's properties. Its key is made from artifactKey, environmentKey, deployedAt.",
+            "properties": {
+              "artifactKey": {
+                "type": "string",
+                "description": "Key of the artifact that was deployed",
+                "examples": [
+                  "ghcr.io/acme/payments@sha256:7d865e959b2466918c9863afca942d0fb89d7c9ac0c99bafc3749504ded97730"
+                ]
+              },
+              "environmentKey": {
+                "type": "string",
+                "description": "Key of the environment it was deployed to",
+                "examples": [
+                  "production"
+                ]
+              },
+              "deployedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When the deployment happened, in UTC",
+                "examples": [
+                  "2026-09-30T12:00:00Z"
+                ]
+              },
+              "artifactId": {
+                "type": "string",
+                "description": "Key of the deployed artifact, from before artifactKey Deprecated since 1.3.0; use artifactKey.",
+                "examples": [
+                  "ghcr.io/acme/payments@sha256:7d865e959b2466918c9863afca942d0fb89d7c9ac0c99bafc3749504ded97730"
+                ],
+                "deprecated": true
+              },
+              "environmentId": {
+                "type": "string",
+                "description": "Key of the target environment, from before environmentKey Deprecated since 1.3.0; use environmentKey.",
+                "examples": [
+                  "production"
+                ],
+                "deprecated": true
+              },
+              "targetResourceKeys": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Keys of the cloud resources the deployment put the artifact on, where the pipeline reports them",
+                "examples": [
+                  [
+                    "aws:arn:aws:s3:::acme-logs"
+                  ]
+                ]
+              },
+              "deployedBy": {
+                "type": "string",
+                "description": "Who or what started the deployment",
+                "examples": [
+                  "octocat"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "description": "How the deployment ended, or that it has not yet",
+                "enum": [
+                  "PENDING",
+                  "IN_PROGRESS",
+                  "SUCCESS",
+                  "FAILED",
+                  "ROLLED_BACK",
+                  "CANCELLED"
+                ],
+                "examples": [
+                  "SUCCESS",
+                  "FAILED"
+                ]
+              }
+            },
+            "required": [
+              "deployedAt",
+              "artifactId",
+              "environmentId",
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          "sourceSystem": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "github",
+              "github-actions",
+              "servicenow",
+              "aws",
+              "link-engine",
+              "dogfood-seed",
+              "sdlc-knowledge-graph"
+            ],
+            "description": "The source the fact is stated as (default manual); the policy decides who may"
+          }
+        },
+        "required": [
+          "props"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "upsert_Environment",
+      "title": "Create or update a Environment",
+      "description": "A deployment target such as staging or production. Creates the Environment, or replaces the properties of the one with the same key. Needs graph:write and a role that may create or update it.",
+      "nodeType": "Environment",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "props": {
+            "type": "object",
+            "description": "The Environment's properties. Its key is made from name.",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The environment's name; prod and production are one",
+                "examples": [
+                  "production",
+                  "staging"
+                ]
+              },
+              "type": {
+                "type": "string",
+                "description": "What kind of environment this is",
+                "enum": [
+                  "development",
+                  "test",
+                  "staging",
+                  "production",
+                  "ephemeral",
+                  "other"
+                ],
+                "examples": [
+                  "production"
+                ]
+              },
+              "tier": {
+                "type": "string",
+                "description": "Criticality, for ranking impact; read as other where absent",
+                "enum": [
+                  "production",
+                  "pre_production",
+                  "development",
+                  "other"
+                ],
+                "examples": [
+                  "production"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          "sourceSystem": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "github",
+              "github-actions",
+              "servicenow",
+              "aws",
+              "link-engine",
+              "dogfood-seed",
+              "sdlc-knowledge-graph"
+            ],
+            "description": "The source the fact is stated as (default manual); the policy decides who may"
+          }
+        },
+        "required": [
+          "props"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "upsert_CloudResource",
+      "title": "Create or update a CloudResource",
+      "description": "An infrastructure object in AWS, Azure or GCP. Creates the CloudResource, or replaces the properties of the one with the same key. Needs graph:write and a role that may create or update it.",
+      "nodeType": "CloudResource",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "props": {
+            "type": "object",
+            "description": "The CloudResource's properties. Its key is made from provider, resourceId.",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "description": "The cloud the resource lives in",
+                "enum": [
+                  "aws",
+                  "azure",
+                  "gcp"
+                ],
+                "examples": [
+                  "aws"
+                ]
+              },
+              "resourceId": {
+                "type": "string",
+                "description": "ARN, Azure resource id or GCP asset name",
+                "examples": [
+                  "arn:aws:s3:::acme-logs"
+                ]
+              },
+              "resourceType": {
+                "type": "string",
+                "description": "The kind of resource, in the cloud's own terms",
+                "examples": [
+                  "s3-bucket"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "description": "The resource's human-facing name",
+                "examples": [
+                  "acme-logs"
+                ]
+              },
+              "region": {
+                "type": "string",
+                "description": "The region it is deployed in, where it has one",
+                "examples": [
+                  "eu-west-1"
+                ]
+              },
+              "accountId": {
+                "type": "string",
+                "description": "The account, subscription or project that holds it",
+                "examples": [
+                  "123456789012"
+                ]
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The resource's tags or labels as key=value, as the cloud reports them",
+                "examples": [
+                  [
+                    "repo=acme/payments"
+                  ]
+                ]
+              },
+              "repoId": {
+                "type": "string",
+                "description": "Key of the owning repository, from before OWNS_RESOURCE Deprecated since 1.3.0; use OWNS_RESOURCE.",
+                "examples": [
+                  "github.com/acme/payments"
+                ],
+                "deprecated": true
+              }
+            },
+            "required": [
+              "provider",
+              "resourceType",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "sourceSystem": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "github",
+              "github-actions",
+              "servicenow",
+              "aws",
+              "link-engine",
+              "dogfood-seed",
+              "sdlc-knowledge-graph"
+            ],
+            "description": "The source the fact is stated as (default manual); the policy decides who may"
+          }
+        },
+        "required": [
+          "props"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "upsert_ConfigurationItem",
+      "title": "Create or update a ConfigurationItem",
+      "description": "A configuration item from a service management system such as ServiceNow. Creates the ConfigurationItem, or replaces the properties of the one with the same key. Needs graph:write and a role that may create or update it.",
+      "nodeType": "ConfigurationItem",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "props": {
+            "type": "object",
+            "description": "The ConfigurationItem's properties. Its key is made from sourceSystem, instance, sysId.",
+            "properties": {
+              "sourceSystem": {
+                "type": "string",
+                "description": "The service-management tool it was read from",
+                "enum": [
+                  "servicenow",
+                  "jsm"
+                ],
+                "examples": [
+                  "servicenow"
+                ]
+              },
+              "instance": {
+                "type": "string",
+                "description": "Instance of that tool the CI belongs to",
+                "examples": [
+                  "acme.service-now.com"
+                ]
+              },
+              "sysId": {
+                "type": "string",
+                "description": "Identifier of the CI in the source system",
+                "examples": [
+                  "3a7f1c2e1b2f4410a1b2c3d4e5f60718"
+                ]
+              },
+              "ciName": {
+                "type": "string",
+                "description": "The CI's name as the CMDB shows it",
+                "examples": [
+                  "payments-api"
+                ]
+              },
+              "ciClass": {
+                "type": "string",
+                "description": "The CMDB class of the CI, e.g. cmdb_ci_service",
+                "examples": [
+                  "cmdb_ci_service"
+                ]
+              },
+              "serviceId": {
+                "type": "string",
+                "description": "The service it corresponds to, from before RELATES_TO_CI Deprecated since 1.3.0; use RELATES_TO_CI.",
+                "examples": [
+                  "payments-api"
+                ],
+                "deprecated": true
+              },
+              "operationalStatus": {
+                "type": "string",
+                "description": "As the CMDB reports it, e.g. Operational or Retired",
+                "examples": [
+                  "Operational"
+                ]
+              },
+              "environment": {
+                "type": "string",
+                "description": "The environment the CMDB places it in, as written there",
+                "examples": [
+                  "Production"
+                ]
+              },
+              "businessCriticality": {
+                "type": "string",
+                "description": "As the CMDB reports it, e.g. 1 - most critical",
+                "examples": [
+                  "1 - most critical"
+                ]
+              },
+              "ownerGroup": {
+                "type": "string",
+                "description": "The group the CMDB names as its owner",
+                "examples": [
+                  "Payments Engineering"
+                ]
+              },
+              "supportGroup": {
+                "type": "string",
+                "description": "The group that answers for it when it breaks",
+                "examples": [
+                  "Payments Support"
+                ]
+              },
+              "number": {
+                "type": "string",
+                "description": "The human-facing identifier, where the CI has one",
+                "examples": [
+                  "CI0012345"
+                ]
+              }
+            },
+            "required": [
+              "sourceSystem",
+              "instance",
+              "sysId",
+              "ciName"
+            ],
+            "additionalProperties": false
+          },
+          "sourceSystem": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "github",
+              "github-actions",
+              "servicenow",
+              "aws",
+              "link-engine",
+              "dogfood-seed",
+              "sdlc-knowledge-graph"
+            ],
+            "description": "The source the fact is stated as (default manual); the policy decides who may"
+          }
+        },
+        "required": [
+          "props"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "upsert_ChangeRequest",
+      "title": "Create or update a ChangeRequest",
+      "description": "A change as a service-management tool records it, with its approval and window. Creates the ChangeRequest, or replaces the properties of the one with the same key. Needs graph:write and a role that may create or update it.",
+      "nodeType": "ChangeRequest",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "props": {
+            "type": "object",
+            "description": "The ChangeRequest's properties. Its key is made from sourceSystem, instance, sysId.",
+            "properties": {
+              "sourceSystem": {
+                "type": "string",
+                "description": "The service-management tool it was read from",
+                "enum": [
+                  "servicenow",
+                  "jsm"
+                ],
+                "examples": [
+                  "servicenow"
+                ]
+              },
+              "instance": {
+                "type": "string",
+                "description": "Instance of that tool the change belongs to",
+                "examples": [
+                  "acme.service-now.com"
+                ]
+              },
+              "sysId": {
+                "type": "string",
+                "description": "Identifier of the change in the source system",
+                "examples": [
+                  "9d3c2b1a0f9e8d7c6b5a493827160514"
+                ]
+              },
+              "number": {
+                "type": "string",
+                "description": "The human-facing identifier, e.g. CHG0001",
+                "examples": [
+                  "CHG0001234"
+                ]
+              },
+              "shortDescription": {
+                "type": "string",
+                "description": "The change's one-line summary",
+                "examples": [
+                  "Upgrade the payments database"
+                ]
+              },
+              "state": {
+                "type": "string",
+                "description": "As the tool reports it, e.g. Implement or Closed",
+                "examples": [
+                  "Implement"
+                ]
+              },
+              "changeType": {
+                "type": "string",
+                "description": "How the change is governed: pre-approved, assessed or urgent",
+                "enum": [
+                  "standard",
+                  "normal",
+                  "emergency"
+                ],
+                "examples": [
+                  "normal"
+                ]
+              },
+              "risk": {
+                "type": "string",
+                "description": "The risk the tool assessed for it, as written there",
+                "examples": [
+                  "Moderate"
+                ]
+              },
+              "startDate": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Start of the planned window",
+                "examples": [
+                  "2026-09-30T22:00:00Z"
+                ]
+              },
+              "endDate": {
+                "type": "string",
+                "format": "date-time",
+                "description": "End of the planned window",
+                "examples": [
+                  "2026-09-30T23:00:00Z"
+                ]
+              },
+              "closeCode": {
+                "type": "string",
+                "description": "How the change was closed, as the tool reports it",
+                "examples": [
+                  "Successful"
+                ]
+              },
+              "requestedBy": {
+                "type": "string",
+                "description": "Who asked for the change, as the tool names them",
+                "examples": [
+                  "Ada Lovelace"
+                ]
+              },
+              "assignmentGroup": {
+                "type": "string",
+                "description": "The group assigned to carry out the change",
+                "examples": [
+                  "Payments Engineering"
+                ]
+              }
+            },
+            "required": [
+              "sourceSystem",
+              "instance",
+              "sysId",
+              "number"
+            ],
+            "additionalProperties": false
+          },
+          "sourceSystem": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "github",
+              "github-actions",
+              "servicenow",
+              "aws",
+              "link-engine",
+              "dogfood-seed",
+              "sdlc-knowledge-graph"
+            ],
+            "description": "The source the fact is stated as (default manual); the policy decides who may"
+          }
+        },
+        "required": [
+          "props"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "upsert_Incident",
+      "title": "Create or update a Incident",
+      "description": "An operational failure as a service-management tool records it. Creates the Incident, or replaces the properties of the one with the same key. Needs graph:write and a role that may create or update it.",
+      "nodeType": "Incident",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "props": {
+            "type": "object",
+            "description": "The Incident's properties. Its key is made from sourceSystem, instance, sysId.",
+            "properties": {
+              "sourceSystem": {
+                "type": "string",
+                "description": "The service-management tool it was read from",
+                "enum": [
+                  "servicenow",
+                  "jsm"
+                ],
+                "examples": [
+                  "servicenow"
+                ]
+              },
+              "instance": {
+                "type": "string",
+                "description": "Instance of that tool the incident belongs to",
+                "examples": [
+                  "acme.service-now.com"
+                ]
+              },
+              "sysId": {
+                "type": "string",
+                "description": "Identifier of the incident in the source system",
+                "examples": [
+                  "1f2e3d4c5b6a79880716253443526170"
+                ]
+              },
+              "number": {
+                "type": "string",
+                "description": "The human-facing identifier, e.g. INC0001",
+                "examples": [
+                  "INC0012345"
+                ]
+              },
+              "shortDescription": {
+                "type": "string",
+                "description": "The incident's one-line summary",
+                "examples": [
+                  "Card payments failing"
+                ]
+              },
+              "state": {
+                "type": "string",
+                "description": "As the tool reports it, e.g. In Progress or Resolved",
+                "examples": [
+                  "In Progress"
+                ]
+              },
+              "priority": {
+                "type": "string",
+                "description": "The priority the tool gives it, as written there",
+                "examples": [
+                  "1 - Critical"
+                ]
+              },
+              "severity": {
+                "type": "string",
+                "description": "The severity the tool gives it, as written there",
+                "examples": [
+                  "1 - High"
+                ]
+              },
+              "openedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When the incident was opened",
+                "examples": [
+                  "2026-09-30T12:05:00Z"
+                ]
+              },
+              "resolvedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When the incident was resolved, if it has been",
+                "examples": [
+                  "2026-09-30T13:40:00Z"
+                ]
+              },
+              "closeCode": {
+                "type": "string",
+                "description": "How the incident was closed, as the tool reports it",
+                "examples": [
+                  "Solved (Permanently)"
+                ]
+              },
+              "assignmentGroup": {
+                "type": "string",
+                "description": "The group assigned to resolve the incident",
+                "examples": [
+                  "Payments Support"
+                ]
+              }
+            },
+            "required": [
+              "sourceSystem",
+              "instance",
+              "sysId",
+              "number"
+            ],
+            "additionalProperties": false
+          },
+          "sourceSystem": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "github",
+              "github-actions",
+              "servicenow",
+              "aws",
+              "link-engine",
+              "dogfood-seed",
+              "sdlc-knowledge-graph"
+            ],
+            "description": "The source the fact is stated as (default manual); the policy decides who may"
+          }
+        },
+        "required": [
+          "props"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "upsert_Library",
+      "title": "Create or update a Library",
+      "description": "A third-party package a repository depends on, as its ecosystem names it. Creates the Library, or replaces the properties of the one with the same key. Needs graph:write and a role that may create or update it.",
+      "nodeType": "Library",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "props": {
+            "type": "object",
+            "description": "The Library's properties. Its key is made from ecosystem, name.",
+            "properties": {
+              "ecosystem": {
+                "type": "string",
+                "description": "The package ecosystem; Gradle dependencies are maven",
+                "enum": [
+                  "npm",
+                  "maven",
+                  "pypi",
+                  "go"
+                ],
+                "examples": [
+                  "npm"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "description": "The package name as the manifest spells it",
+                "examples": [
+                  "vue",
+                  "org.springframework.boot:spring-boot-starter-web"
+                ]
+              },
+              "description": {
+                "type": "string",
+                "description": "What the package does, in a sentence",
+                "examples": [
+                  "The progressive JavaScript framework"
+                ]
+              }
+            },
+            "required": [
+              "ecosystem",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "sourceSystem": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "github",
+              "github-actions",
+              "servicenow",
+              "aws",
+              "link-engine",
+              "dogfood-seed",
+              "sdlc-knowledge-graph"
+            ],
+            "description": "The source the fact is stated as (default manual); the policy decides who may"
+          }
+        },
+        "required": [
+          "props"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "upsert_IacFile",
+      "title": "Create or update a IacFile",
+      "description": "An infrastructure-as-code file, and the resources it names. Creates the IacFile, or replaces the properties of the one with the same key. Needs graph:write and a role that may create or update it.",
+      "nodeType": "IacFile",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "props": {
+            "type": "object",
+            "description": "The IacFile's properties. Its key is made from repoKey, path.",
+            "properties": {
+              "repoKey": {
+                "type": "string",
+                "description": "Key of the repository holding the file",
+                "examples": [
+                  "github.com/acme/payments"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "description": "Path within the default branch",
+                "examples": [
+                  "infra/db.tf"
+                ]
+              },
+              "format": {
+                "type": "string",
+                "description": "The infrastructure-as-code language of the file",
+                "enum": [
+                  "terraform",
+                  "cdk",
+                  "bicep",
+                  "cloudformation"
+                ],
+                "examples": [
+                  "terraform"
+                ]
+              },
+              "resourceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Identifiers the file names literally, for the link engine to match on",
+                "examples": [
+                  [
+                    "arn:aws:rds:eu-west-1:123456789012:db:payments"
+                  ]
+                ]
+              }
+            },
+            "required": [
+              "repoKey",
+              "path",
+              "format"
+            ],
+            "additionalProperties": false
+          },
+          "sourceSystem": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "github",
+              "github-actions",
+              "servicenow",
+              "aws",
+              "link-engine",
+              "dogfood-seed",
+              "sdlc-knowledge-graph"
+            ],
+            "description": "The source the fact is stated as (default manual); the policy decides who may"
+          }
+        },
+        "required": [
+          "props"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "upsert_Change",
+      "title": "Create or update a Change",
+      "description": "A commit range or merge in a repository, identified there by its head sha. Creates the Change, or replaces the properties of the one with the same key. Needs graph:write and a role that may create or update it.",
+      "nodeType": "Change",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "props": {
+            "type": "object",
+            "description": "The Change's properties. Its key is made from repositoryKey, sha.",
+            "properties": {
+              "repositoryKey": {
+                "type": "string",
+                "description": "Key of the repository the change was made in, e.g. github.com/acme/payments",
+                "examples": [
+                  "github.com/acme/payments"
+                ]
+              },
+              "sha": {
+                "type": "string",
+                "description": "The commit the change ends at, stored in lower case",
+                "examples": [
+                  "9fceb02d0ae598e95dc970b74767f19372d61af8"
+                ]
+              },
+              "baseSha": {
+                "type": "string",
+                "description": "The commit the change starts from, for a range",
+                "examples": [
+                  "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+                ]
+              },
+              "title": {
+                "type": "string",
+                "description": "The change's summary, such as its commit subject",
+                "examples": [
+                  "Retry the payment webhook"
+                ]
+              },
+              "author": {
+                "type": "string",
+                "description": "Who made the change, as the forge names them",
+                "examples": [
+                  "octocat"
+                ]
+              },
+              "committedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When the change was committed",
+                "examples": [
+                  "2026-09-30T10:00:00Z"
+                ]
+              },
+              "url": {
+                "type": "string",
+                "description": "Where the change can be read, e.g. the commit or compare page",
+                "examples": [
+                  "https://github.com/acme/payments/commit/9fceb02d0ae598e95dc970b74767f19372d61af8"
+                ]
+              }
+            },
+            "required": [
+              "repositoryKey",
+              "sha",
+              "committedAt"
+            ],
+            "additionalProperties": false
+          },
+          "sourceSystem": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "github",
+              "github-actions",
+              "servicenow",
+              "aws",
+              "link-engine",
+              "dogfood-seed",
+              "sdlc-knowledge-graph"
+            ],
+            "description": "The source the fact is stated as (default manual); the policy decides who may"
+          }
+        },
+        "required": [
+          "props"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "upsert_PullRequest",
+      "title": "Create or update a PullRequest",
+      "description": "A proposal to merge a change into a repository, as the forge records it. Creates the PullRequest, or replaces the properties of the one with the same key. Needs graph:write and a role that may create or update it.",
+      "nodeType": "PullRequest",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "props": {
+            "type": "object",
+            "description": "The PullRequest's properties. Its key is made from repositoryKey, number.",
+            "properties": {
+              "repositoryKey": {
+                "type": "string",
+                "description": "Key of the repository the pull request targets",
+                "examples": [
+                  "github.com/acme/payments"
+                ]
+              },
+              "number": {
+                "type": "integer",
+                "description": "The forge's number for it within the repository",
+                "examples": [
+                  42
+                ]
+              },
+              "url": {
+                "type": "string",
+                "description": "Where the pull request can be read on the forge",
+                "examples": [
+                  "https://github.com/acme/payments/pull/42"
+                ]
+              },
+              "title": {
+                "type": "string",
+                "description": "The pull request's title",
+                "examples": [
+                  "Retry the payment webhook"
+                ]
+              },
+              "state": {
+                "type": "string",
+                "description": "Whether it is open, merged or closed unmerged",
+                "enum": [
+                  "open",
+                  "merged",
+                  "closed"
+                ],
+                "examples": [
+                  "merged"
+                ]
+              },
+              "mergedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was merged, if it has been",
+                "examples": [
+                  "2026-09-30T11:00:00Z"
+                ]
+              },
+              "branch": {
+                "type": "string",
+                "description": "The head branch, e.g. chorus/CH-42-retry-webhook",
+                "examples": [
+                  "chorus/CH-42-retry-webhook"
+                ]
+              }
+            },
+            "required": [
+              "repositoryKey",
+              "number",
+              "url"
+            ],
+            "additionalProperties": false
+          },
+          "sourceSystem": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "github",
+              "github-actions",
+              "servicenow",
+              "aws",
+              "link-engine",
+              "dogfood-seed",
+              "sdlc-knowledge-graph"
+            ],
+            "description": "The source the fact is stated as (default manual); the policy decides who may"
+          }
+        },
+        "required": [
+          "props"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "upsert_ExternalWorkItem",
+      "title": "Create or update a ExternalWorkItem",
+      "description": "A task, ticket or issue in the system that owns it, referred to by its URI. Creates the ExternalWorkItem, or replaces the properties of the one with the same key. Needs graph:write and a role that may create or update it.",
+      "nodeType": "ExternalWorkItem",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "props": {
+            "type": "object",
+            "description": "The ExternalWorkItem's properties. Its key is made from uri.",
+            "properties": {
+              "uri": {
+                "type": "string",
+                "description": "e.g. chorus://task/01J... or https://acme.atlassian.net/browse/PAY-42",
+                "examples": [
+                  "https://acme.atlassian.net/browse/PAY-42",
+                  "chorus://task/01J9ZQ"
+                ]
+              },
+              "system": {
+                "type": "string",
+                "description": "The system that owns the work item",
+                "enum": [
+                  "chorus",
+                  "jira",
+                  "linear",
+                  "github",
+                  "other"
+                ],
+                "examples": [
+                  "jira"
+                ]
+              },
+              "externalKey": {
+                "type": "string",
+                "description": "Its human-facing identifier there, e.g. CH-42",
+                "examples": [
+                  "PAY-42"
+                ]
+              },
+              "title": {
+                "type": "string",
+                "description": "The work item's title in the owning system",
+                "examples": [
+                  "Retry the payment webhook"
+                ]
+              }
+            },
+            "required": [
+              "uri",
+              "system"
+            ],
+            "additionalProperties": false
+          },
+          "sourceSystem": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "github",
+              "github-actions",
+              "servicenow",
+              "aws",
+              "link-engine",
+              "dogfood-seed",
+              "sdlc-knowledge-graph"
+            ],
+            "description": "The source the fact is stated as (default manual); the policy decides who may"
+          }
+        },
+        "required": [
+          "props"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  ]
+}

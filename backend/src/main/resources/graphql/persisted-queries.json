@@ -1,0 +1,46 @@
+{
+  "queries": [
+    {
+      "id": "6f86b1c2814aa8fd6cf08ee7c79e4e768be0c61096a608a435ce786a2b28e136",
+      "name": "blastRadius",
+      "description": "What a change to a node reaches: every affected node, with its distance, the confidence of the path that reached it and the path itself, along the edges the ontology says propagate impact.",
+      "document": "# What a change to a node reaches: every affected node, with its distance, the confidence of the path\n# that reached it and the path itself, along the edges the ontology says propagate impact.\nquery blastRadius($nodeId: ID!, $depth: Int = 3, $minConfidence: Float = 0.5, $direction: ImpactDirection = DOWNSTREAM) {\n  impact(nodeId: $nodeId, depth: $depth, minConfidence: $minConfidence, direction: $direction) {\n    root {\n      __typename\n      id\n      key\n    }\n    truncated\n    affected {\n      node {\n        __typename\n        id\n        key\n      }\n      distance\n      confidence\n      inferred\n      path {\n        edge\n        from\n        to\n        confidence\n        inferred\n      }\n    }\n    byType {\n      type\n      count\n    }\n  }\n}\n"
+    },
+    {
+      "id": "5c905df2456eee5025166534a058dc4468324345164f90d9dc2c4386c6c265f0",
+      "name": "findNode",
+      "description": "A node by its id, Type:key, with its provenance: where the fact came from, when, and how sure. Null when there is no such node, or the policy does not let the caller see it.",
+      "document": "# A node by its id, Type:key, with its provenance: where the fact came from, when, and how sure.\n# Null when there is no such node, or the policy does not let the caller see it.\nquery findNode($id: ID!, $asOf: String) {\n  node(id: $id, asOf: $asOf) {\n    __typename\n    id\n    key\n    provenance {\n      sourceSystem\n      observedAt\n      confidence\n      inferred\n      stale\n    }\n  }\n}\n"
+    },
+    {
+      "id": "82847e3fdf569ccbbee79fcc7331b354cf9fb2e253dbbf9010abd5b24cbb28e5",
+      "name": "nodeNeighbourhood",
+      "description": "A node and every relationship touching it, one hop out, each with the node at its other end and the provenance of the edge. Optionally only one direction (in, out or both) or one edge type.",
+      "document": "# A node and every relationship touching it, one hop out, each with the node at its other end and the\n# provenance of the edge. Optionally only one direction (in, out or both) or one edge type.\nquery nodeNeighbourhood($id: ID!, $direction: String = \"both\", $edgeType: String, $asOf: String) {\n  node(id: $id, asOf: $asOf) {\n    __typename\n    id\n    key\n  }\n  edges(nodeId: $id, direction: $direction, edgeType: $edgeType, asOf: $asOf) {\n    type\n    direction\n    displayName\n    other {\n      __typename\n      id\n      key\n    }\n    provenance {\n      sourceSystem\n      observedAt\n      confidence\n      inferred\n      stale\n    }\n  }\n}\n"
+    },
+    {
+      "id": "d025452972c3cf916ad1e52b2b89094c78a486a4959c8644e942d769eb661b34",
+      "name": "openIncidentsForRepo",
+      "description": "The incidents recorded against a repository, with their state, priority and when they opened and were resolved: an incident with no resolvedAt is still open.",
+      "document": "# The incidents recorded against a repository, with their state, priority and when they opened and\n# were resolved: an incident with no resolvedAt is still open.\nquery openIncidentsForRepo($repoId: ID!) {\n  edges(nodeId: $repoId, direction: \"in\", edgeType: \"AFFECTS\") {\n    other {\n      id\n      key\n      ... on IncidentNode {\n        number\n        shortDescription\n        state\n        priority\n        severity\n        openedAt\n        resolvedAt\n      }\n    }\n    provenance {\n      sourceSystem\n      observedAt\n      confidence\n      inferred\n      stale\n    }\n  }\n}\n"
+    },
+    {
+      "id": "0ada33b0c7d7fd723e6bf28678eceb4383087e2bec30cb07c1a167d84f7966bf",
+      "name": "recentDeployments",
+      "description": "The deployments of a repository's artifacts, with where they went, when, by whom and how they ended. repoKey is the repository's key, host/org/name.",
+      "document": "# The deployments of a repository's artifacts, with where they went, when, by whom and how they ended.\n# repoKey is the repository's key, host/org/name.\nquery recentDeployments($repoKey: ID!) {\n  deploymentsForRepo(repoId: $repoKey) {\n    id\n    artifactId\n    environmentId\n    deployedAt\n    deployedBy\n    status\n  }\n}\n"
+    },
+    {
+      "id": "4146288dea99c70e2d1e4f646a833cc4fcf412c3df23a0367ac79a454615a25b",
+      "name": "whoOwns",
+      "description": "Who owns a node: the teams that own it, directly or through what it belongs to, each with the path that says so, the confidence of that path and the provenance of the team.",
+      "document": "# Who owns a node: the teams that own it, directly or through what it belongs to, each with the path\n# that says so, the confidence of that path and the provenance of the team.\nquery whoOwns($nodeId: ID!) {\n  owners(nodeId: $nodeId) {\n    node {\n      __typename\n      id\n      key\n    }\n    owners {\n      team {\n        id\n        key\n        provenance {\n          sourceSystem\n          observedAt\n          confidence\n          inferred\n          stale\n        }\n      }\n      via {\n        edge\n        from\n        to\n        confidence\n        inferred\n      }\n      confidence\n    }\n  }\n}\n"
+    },
+    {
+      "id": "af43ce80f909bb7ea4cf904a085f9b6314b93b14b413dbad2d4dd28c577dec8a",
+      "name": "whyDeployFailed",
+      "description": "Why a deployment failed: its lineage from commit to environment, the last success before it, the dependencies deployed in between, and the reasons the graph can give.",
+      "document": "# Why a deployment failed: its lineage from commit to environment, the last success before it, the\n# dependencies deployed in between, and the reasons the graph can give.\nquery whyDeployFailed($deploymentId: ID!) {\n  whyDeploymentFailed(id: $deploymentId) {\n    deployment {\n      id\n      key\n    }\n    status\n    deployedAt\n    commitSha\n    artifact {\n      id\n      key\n    }\n    repository {\n      id\n      key\n    }\n    pipeline {\n      id\n      key\n    }\n    environment {\n      id\n      key\n    }\n    changedDependencies {\n      id\n      repository\n      commitSha\n      deployedAt\n      status\n    }\n    precedingSuccessfulDeployment {\n      id\n      commitSha\n      deployedAt\n      status\n    }\n    reasons {\n      kind\n      detail\n    }\n  }\n}\n"
+    }
+  ]
+}

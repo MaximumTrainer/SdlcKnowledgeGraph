@@ -1,0 +1,33 @@
+# What a change to a node reaches: every affected node, with its distance, the confidence of the path
+# that reached it and the path itself, along the edges the ontology says propagate impact.
+query blastRadius($nodeId: ID!, $depth: Int = 3, $minConfidence: Float = 0.5, $direction: ImpactDirection = DOWNSTREAM) {
+  impact(nodeId: $nodeId, depth: $depth, minConfidence: $minConfidence, direction: $direction) {
+    root {
+      __typename
+      id
+      key
+    }
+    truncated
+    affected {
+      node {
+        __typename
+        id
+        key
+      }
+      distance
+      confidence
+      inferred
+      path {
+        edge
+        from
+        to
+        confidence
+        inferred
+      }
+    }
+    byType {
+      type
+      count
+    }
+  }
+}

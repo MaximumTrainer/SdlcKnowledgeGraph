@@ -1,0 +1,32 @@
+# Who owns a node: the teams that own it, directly or through what it belongs to, each with the path
+# that says so, the confidence of that path and the provenance of the team.
+query whoOwns($nodeId: ID!) {
+  owners(nodeId: $nodeId) {
+    node {
+      __typename
+      id
+      key
+    }
+    owners {
+      team {
+        id
+        key
+        provenance {
+          sourceSystem
+          observedAt
+          confidence
+          inferred
+          stale
+        }
+      }
+      via {
+        edge
+        from
+        to
+        confidence
+        inferred
+      }
+      confidence
+    }
+  }
+}

@@ -87,6 +87,9 @@ object ScopePolicy {
     val SCOPED: List<Family> =
         listOf(
             Family(READS, listOf("/api/v1/**"), RouteRequirement.Scopes(setOf(GraphScope.READ))),
+            // The agent query API (#31): what the persisted query it names needs. Before the queries
+            // sent as a POST, which list it too so the read-only guards let it through.
+            Family(setOf("POST"), listOf("/graphql/agent"), RouteRequirement.ByPersistedQuery),
             // Before the writes: the first family that matches decides.
             Family(setOf("POST"), ReadsOverPost.PATHS.toList(), RouteRequirement.Scopes(setOf(GraphScope.READ))),
             // Applying migrations and running the archive change the graph as a whole (#33).

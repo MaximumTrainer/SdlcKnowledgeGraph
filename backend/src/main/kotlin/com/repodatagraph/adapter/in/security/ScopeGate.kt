@@ -1,6 +1,7 @@
 package com.repodatagraph.adapter.`in`.security
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.repodatagraph.adapter.`in`.graphql.agent.PersistedQueries
 import com.repodatagraph.config.AuthMode
 import com.repodatagraph.config.PolicyProperties
 import com.repodatagraph.config.ReplayedBodyRequest
@@ -68,6 +69,7 @@ class ScopeGate(
     private val owners: ResourceOwners? = null,
     private val metrics: PolicyMetrics? = null,
     private val mode: AuthMode = AuthMode.OIDC,
+    private val persistedQueries: PersistedQueries? = null,
 ) : OncePerRequestFilter() {
     override fun doFilterInternal(
         request: HttpServletRequest,
@@ -92,10 +94,15 @@ class ScopeGate(
             forwarded = inspected
             document = read
         }
+        if (requirement == RouteRequirement.ByPersistedQuery) {
+            val (inspected, read) = persistedDocument(request)
+            forwarded = inspected
+            document = read
+        }
 
         val subject = PolicySubjects.of(authentication, properties)
         val resource = RouteAuthz.resource(request.method, path, { request.getParameter(it) }, document)
-        val context = mapOf("mode" to mode.wireName, "method" to request.method)
+        val context = mapOf("mode" to mode.wireName, "method" to request.method) + RouteAuthz.context(path)
         val decisions =
             try {
                 RouteAuthz.actions(request.method, path, requirement, document).map { action ->
@@ -159,6 +166,26 @@ class ScopeGate(
         } else {
             ReplayedBodyRequest(request, read) to queryIn(read)
         }
+    }
+
+    /**
+     * The persisted query an agent query API request names (#31), by its `id` or the APQ extension's
+     * hash, so the policy judges the document that will run. Null when it names none the API has, which
+     * the endpoint refuses itself.
+     */
+    private fun persistedDocument(request: HttpServletRequest): Pair<HttpServletRequest, String?> {
+        val read = request.inputStream.readNBytes(MAX_INSPECTED_BODY_BYTES + 1)
+        if (read.size > MAX_INSPECTED_BODY_BYTES) return ReplayedBodyRequest(request, read, request.inputStream) to null
+        val body = runCatching { objectMapper.readTree(read) }.getOrNull()?.takeIf { it.isObject }
+        val reference =
+            body?.path("id")?.takeIf { it.isTextual }?.asText()
+                ?: body
+                    ?.path("extensions")
+                    ?.path("persistedQuery")
+                    ?.path("sha256Hash")
+                    ?.takeIf { it.isTextual }
+                    ?.asText()
+        return ReplayedBodyRequest(request, read) to reference?.let { persistedQueries?.find(it)?.document }
     }
 
     private fun queryIn(body: ByteArray): String? =

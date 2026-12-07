@@ -107,6 +107,21 @@ class GraphQLResolver(
         )
     }
 
+    /** Who owns a node (#21, #31): the same answer as `GET /api/v1/graph/owners`. */
+    @QueryMapping
+    fun owners(
+        @Argument nodeId: String,
+    ): Map<String, Any?> {
+        val result = graphQueryUseCase.owners(nodeIdParameter("nodeId", nodeId).id)
+        return mapOf(
+            "node" to GraphNodeView.of(result.node),
+            "owners" to
+                result.owners.map { owner ->
+                    mapOf("team" to GraphNodeView.of(owner.team), "via" to owner.via, "confidence" to owner.confidence)
+                },
+        )
+    }
+
     /** Why a deployment failed (#21, FR10): the same answer as `GET /api/v1/graph/why-failed`. */
     @QueryMapping
     fun whyDeploymentFailed(

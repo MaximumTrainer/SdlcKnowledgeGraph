@@ -135,7 +135,7 @@ class AgentQuerySteps(
 
     /** The id a persisted query is addressed by, read from the listing as any client would. */
     private fun hashOf(name: String): String {
-        val listing = objectMapper.readTree(world.get(QUERIES).body)
+        val listing = objectMapper.readTree(world.peek(QUERIES).body)
         return listing
             .path("items")
             .first { it.path("name").asText() == name }

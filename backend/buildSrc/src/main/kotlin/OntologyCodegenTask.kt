@@ -27,6 +27,11 @@ abstract class OntologyCodegenTask : DefaultTask() {
     @get:Optional
     abstract val policyDataOutput: RegularFileProperty
 
+    /** The MCP tool manifest (#97, docs/adr/0021); not written when unset. */
+    @get:OutputFile
+    @get:Optional
+    abstract val mcpToolsOutput: RegularFileProperty
+
     @TaskAction
     fun generate() {
         val ontology = OntologyReader.read(ontologyDirectory.get().asFile)
@@ -35,6 +40,7 @@ abstract class OntologyCodegenTask : DefaultTask() {
         write(typescriptOutput.get().asFile, OntologyCodegen.typescript(ontology))
         write(jsonOutput.get().asFile, OntologyCodegen.json(ontology))
         policyDataOutput.orNull?.let { write(it.asFile, OntologyCodegen.policyData(ontology)) }
+        mcpToolsOutput.orNull?.let { write(it.asFile, McpToolManifest.json(ontology)) }
 
         logger.lifecycle(
             "Generated ontology views for {} node types and {} edge types",
@@ -80,6 +86,10 @@ abstract class OntologyDriftCheckTask : DefaultTask() {
     @get:Optional
     abstract val policyDataOutput: RegularFileProperty
 
+    @get:InputFile
+    @get:Optional
+    abstract val mcpToolsOutput: RegularFileProperty
+
     @TaskAction
     fun check() {
         val ontology = OntologyReader.read(ontologyDirectory.get().asFile)
@@ -90,6 +100,7 @@ abstract class OntologyDriftCheckTask : DefaultTask() {
                 typescriptOutput.get().asFile to OntologyCodegen.typescript(ontology),
                 jsonOutput.get().asFile to OntologyCodegen.json(ontology),
                 policyDataOutput.orNull?.let { it.asFile to OntologyCodegen.policyData(ontology) },
+                mcpToolsOutput.orNull?.let { it.asFile to McpToolManifest.json(ontology) },
             ).filter { (file, expected) ->
                 !file.exists() || file.readText().replace("\r\n", "\n") != expected.replace("\r\n", "\n")
             }.map { (file, _) -> file.path }

@@ -63,6 +63,9 @@ dependencies {
     // The authorisation policy (#30, #95, ADR-0020): the Rego under policy/ compiled to WebAssembly
     // and evaluated in-process on a pure-Java runtime, so no OPA server has to run beside the API.
     implementation("com.styra.opa:opa-java-wasm:1.1.0")
+    // The MCP server at /mcp (#31, #97, ADR-0021): stateless streamable HTTP on the servlet container.
+    implementation("io.modelcontextprotocol.sdk:mcp-core:$mcpVersion")
+    implementation("io.modelcontextprotocol.sdk:mcp-json-jackson2:$mcpVersion")
 
     // Unit-test suite only. Pact lives in the contractTest suite; Testcontainers and Cucumber in
     // the integrationTest and acceptanceTest suites (see the `testing { }` block below).
@@ -151,6 +154,9 @@ val generatedJson = layout.projectDirectory.file("src/main/resources/ontology/v1
 // The sensitivity labels the authorisation policy reads (#30), as data in its bundle under policy/.
 val generatedPolicyData = layout.projectDirectory.file("../policy/sdlc/ontology/data.json")
 
+// The MCP tools an agent sees (#97, ADR-0021): one per read, one upsert per writable type.
+val generatedMcpTools = layout.projectDirectory.file("src/main/resources/mcp/tools.json")
+
 val generateOntology by tasks.registering(OntologyCodegenTask::class) {
     group = "ontology"
     description = "Generates GraphQL SDL, TypeScript types and the ontology JSON fixture from the registry"
@@ -159,6 +165,7 @@ val generateOntology by tasks.registering(OntologyCodegenTask::class) {
     typescriptOutput.set(generatedTs)
     jsonOutput.set(generatedJson)
     policyDataOutput.set(generatedPolicyData)
+    mcpToolsOutput.set(generatedMcpTools)
 }
 
 val ontologyDriftCheck by tasks.registering(OntologyDriftCheckTask::class) {
@@ -169,6 +176,7 @@ val ontologyDriftCheck by tasks.registering(OntologyDriftCheckTask::class) {
     typescriptOutput.set(generatedTs)
     jsonOutput.set(generatedJson)
     policyDataOutput.set(generatedPolicyData)
+    mcpToolsOutput.set(generatedMcpTools)
 }
 
 tasks.named("check") { dependsOn(ontologyDriftCheck) }
@@ -186,6 +194,30 @@ val ontologyLint by tasks.registering(OntologyLintTask::class) {
 }
 
 tasks.named("check") { dependsOn(ontologyLint) }
+
+/**
+ * The persisted queries an agent may run (#31 FR2, ADR-0021): each document under graphql/persisted
+ * addressed by the SHA-256 of its text, in a manifest committed beside them and checked like the
+ * ontology's generated files, so the ids an agent was given never silently change.
+ */
+val persistedQueryDir = layout.projectDirectory.dir("src/main/resources/graphql/persisted")
+val persistedQueryManifest = layout.projectDirectory.file("src/main/resources/graphql/persisted-queries.json")
+
+val generatePersistedQueryManifest by tasks.registering(PersistedQueryManifestTask::class) {
+    group = "graphql"
+    description = "Writes the persisted query manifest from the documents under graphql/persisted"
+    queryDirectory.set(persistedQueryDir)
+    manifest.set(persistedQueryManifest)
+}
+
+val persistedQueryManifestCheck by tasks.registering(PersistedQueryManifestCheckTask::class) {
+    group = "verification"
+    description = "Fails when the committed persisted query manifest is not what the documents make"
+    queryDirectory.set(persistedQueryDir)
+    manifest.set(persistedQueryManifest)
+}
+
+tasks.named("check") { dependsOn(persistedQueryManifestCheck) }
 
 /**
  * The log event registry (#44) is the single declaration of what the application may log; these

@@ -1,0 +1,26 @@
+# The incidents recorded against a repository, with their state, priority and when they opened and
+# were resolved: an incident with no resolvedAt is still open.
+query openIncidentsForRepo($repoId: ID!) {
+  edges(nodeId: $repoId, direction: "in", edgeType: "AFFECTS") {
+    other {
+      id
+      key
+      ... on IncidentNode {
+        number
+        shortDescription
+        state
+        priority
+        severity
+        openedAt
+        resolvedAt
+      }
+    }
+    provenance {
+      sourceSystem
+      observedAt
+      confidence
+      inferred
+      stale
+    }
+  }
+}

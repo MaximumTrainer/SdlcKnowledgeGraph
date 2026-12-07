@@ -13,6 +13,8 @@ type Query {
     impact(nodeId: ID!, depth: Int = 3, minConfidence: Float = 0.5, direction: ImpactDirection = DOWNSTREAM): Impact!
     "Why a deployment failed: its lineage, the last success before it and the dependencies deployed since (#21)."
     whyDeploymentFailed(id: ID!): WhyFailed!
+    "Who owns a node: its own OWNED_BY, or the owners of what it inherits ownership from (#21, #31). nodeId is Type:key."
+    owners(nodeId: ID!): NodeOwners!
     """
     What a change to a repository reaches, ranked, with owners and a citation per hit (#87): the same answer as
     POST /api/v1/impact. Named changeImpact because impact is #21's blast radius, and GraphQL cannot overload a field.
@@ -179,6 +181,18 @@ type DeploymentRecord {
 type FailureReason {
     kind: String!
     detail: String!
+}
+
+"A team that owns a node, the path that says so, and that path's confidence (#21, #31)."
+type NodeOwner {
+    team: GraphNode!
+    via: [ImpactStep!]!
+    confidence: Float!
+}
+
+type NodeOwners {
+    node: GraphNode!
+    owners: [NodeOwner!]!
 }
 
 type WhyFailed {

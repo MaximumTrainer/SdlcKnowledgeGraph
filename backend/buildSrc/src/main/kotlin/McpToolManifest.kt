@@ -1,0 +1,277 @@
+import com.fasterxml.jackson.core.util.DefaultIndenter
+import com.fasterxml.jackson.core.util.DefaultPrettyPrinter
+import com.fasterxml.jackson.core.util.Separators
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.SerializationFeature
+
+/**
+ * The MCP tools an agent sees (#97 FR-1, FR-2, docs/adr/0021), generated from the registry and
+ * committed as `src/main/resources/mcp/tools.json`, so a new type, property, enum value, edge or
+ * template reaches every agent the moment the ontology changes, and nobody writes a tool by hand.
+ *
+ * The read tools come first, in a fixed order: each stands for one REST read, and takes the
+ * registry's node types, edge types and templates as the enums of its arguments. Then one
+ * `upsert_<Type>` for every type a person may write: its `props` are the type's properties, with
+ * their types, enums, examples and required flags. A meta type is the application's own record
+ * and has no tool.
+ */
+object McpToolManifest {
+    private val MAPPER: ObjectMapper =
+        ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT).setDefaultPrettyPrinter(
+            DefaultPrettyPrinter()
+                .withSeparators(Separators.createDefaultInstance().withObjectFieldValueSpacing(Separators.Spacing.AFTER))
+                .withObjectIndenter(DefaultIndenter("  ", "\n"))
+                .withArrayIndenter(DefaultIndenter("  ", "\n")),
+        )
+
+    private val DIRECTIONS = listOf("out", "in", "both")
+
+    /** The registry's formats JSON Schema checks the same way; the rest (a url in any git form) the API alone. */
+    private val FORMATS = mapOf("instant" to "date-time", "email" to "email")
+
+    fun json(ontology: GenOntology): String = MAPPER.writeValueAsString(manifest(ontology)) + "\n"
+
+    private fun manifest(ontology: GenOntology): Map<String, Any?> =
+        linkedMapOf(
+            "ontologyVersion" to ontology.version,
+            "tools" to readTools(ontology) + ontology.nodeTypes.filterNot { it.meta }.map { upsertTool(it, ontology) },
+        )
+
+    private fun readTools(ontology: GenOntology): List<Map<String, Any?>> {
+        val types = ontology.nodeTypes.map { it.name }
+        val edges = ontology.edgeTypes.map { it.name }
+        val templates = ontology.templates.map { it.name }
+        val nodeId = string("A node's id, Type:key, as every answer writes it (e.g. Repository:github.com/acme/payments)")
+        return listOf(
+            read(
+                "describe_ontology",
+                "Describe the ontology",
+                "The ontology this graph is typed by: every node type with its properties, every edge type with the types it " +
+                    "joins, the sources and templates, and the persisted queries an agent may run. Call it first.",
+                emptyMap(),
+            ),
+            read(
+                "find_node",
+                "Find nodes by name",
+                "Search the graph for nodes whose name or key holds the text, case-insensitive, nearest match first. Use it " +
+                    "when you know roughly what a thing is called but not its id.",
+                linkedMapOf(
+                    "query" to string("Part of the node's name or key"),
+                    "type" to enumOf(types, "Only nodes of this type"),
+                    "limit" to integer("How many to answer, 1 to 50 (default 20)", 1, 50),
+                ),
+                listOf("query"),
+            ),
+            read(
+                "resolve_node",
+                "Resolve an identifier to a node",
+                "Resolve an identifier in any form a system writes it to the one node it names: a node id (Type:key), a git " +
+                    "remote (git@github.com:org/repo.git, https://...), a cloud ARN, a ServiceNow sys_id or number, or a bare key.",
+                linkedMapOf("identifier" to string("The identifier, as you were given it")),
+                listOf("identifier"),
+            ),
+            read(
+                "get_node",
+                "Get a node",
+                "One node by its type and key: its properties, its provenance (source, when observed, confidence) and its " +
+                    "freshness. With asOf, the node as the graph held it then.",
+                linkedMapOf(
+                    "type" to enumOf(types, "The node's type"),
+                    "key" to string("The node's key: the part of its id after the first ':'"),
+                    "asOf" to dateTime("An instant in the past to read the node as of (ISO-8601)"),
+                ),
+                listOf("type", "key"),
+            ),
+            read(
+                "list_edges",
+                "List a node's edges",
+                "The edges into, out of or on both sides of a node, each with the node at its other end and its provenance.",
+                linkedMapOf(
+                    "nodeId" to nodeId,
+                    "direction" to enumOf(DIRECTIONS, "Which edges: out of the node, into it, or both (default both)"),
+                    "edgeType" to enumOf(edges, "Only edges of this type"),
+                ),
+                listOf("nodeId"),
+            ),
+            read(
+                "traverse",
+                "Traverse the graph",
+                "The neighbourhood of a node: every node and edge within depth hops, optionally only along the edge types and " +
+                    "to the node types named.",
+                linkedMapOf(
+                    "startId" to nodeId,
+                    "depth" to integer("How many hops, 1 to 3 (default 1)", 1, 3),
+                    "edgeTypes" to arrayOf(enumOf(edges, null), "Only along these edge types"),
+                    "nodeTypes" to arrayOf(enumOf(types, null), "Only to these node types"),
+                    "direction" to enumOf(DIRECTIONS, "Which way to walk (default both)"),
+                ),
+                listOf("startId"),
+            ),
+            read(
+                "blast_radius",
+                "Blast radius of a change",
+                "Every node a change to this one reaches, with the path, distance and confidence that explain each, along the " +
+                    "edges the ontology says propagate impact.",
+                linkedMapOf(
+                    "nodeId" to nodeId,
+                    "depth" to integer("How many hops, 1 to 5 (default 3)", 1, 5),
+                    "minConfidence" to number("The least confidence a path may have, 0 to 1 (default 0.5)", 0, 1),
+                    "direction" to enumOf(listOf("downstream", "upstream"), "downstream (default): what it affects; upstream: what affects it"),
+                ),
+                listOf("nodeId"),
+            ),
+            read(
+                "who_owns",
+                "Who owns a node",
+                "The teams that own a node, directly or through what it belongs to, with the path that says so and its confidence.",
+                linkedMapOf("nodeId" to nodeId),
+                listOf("nodeId"),
+            ),
+            read(
+                "why_deploy_failed",
+                "Why a deployment failed",
+                "Why a deployment failed: its lineage from commit to environment, the last success before it, and the " +
+                    "dependencies deployed in between.",
+                linkedMapOf("deploymentId" to string("The deployment's id, Deployment:key")),
+                listOf("deploymentId"),
+            ),
+            read(
+                "context_pack",
+                "Build a context pack",
+                "A ranked, budgeted subgraph around a node, shaped by a template, with a citation for every node and edge: the " +
+                    "context to reason about a change, an incident or an owner from.",
+                linkedMapOf(
+                    "startId" to nodeId,
+                    "template" to enumOf(templates, "The template that shapes the pack"),
+                    "budget" to integer("The most nodes the pack may hold", 1, 500),
+                    "asOf" to dateTime("An instant in the past to build the pack as of (ISO-8601)"),
+                ),
+                listOf("startId", "template"),
+            ),
+            read(
+                "evaluate_policy",
+                "May an agent take an action",
+                "Ask the agent-actions policy whether an action (such as rollback) may be taken on the facts it rests on, and why.",
+                linkedMapOf(
+                    "action" to string("The action, such as rollback"),
+                    "facts" to arrayOf(string("A node id"), "The ids of the facts the action rests on"),
+                ),
+                listOf("action"),
+            ),
+        )
+    }
+
+    private fun upsertTool(
+        type: GenNodeType,
+        ontology: GenOntology,
+    ): Map<String, Any?> {
+        val props =
+            linkedMapOf(
+                "type" to "object",
+                "description" to "The ${type.name}'s properties. Its key is made from ${type.identity.joinToString()}.",
+                "properties" to type.properties.associateTo(linkedMapOf()) { it.name to propertySchema(it) },
+                "required" to type.properties.filter { it.required }.map { it.name },
+                "additionalProperties" to false,
+            )
+        val properties = linkedMapOf<String, Any?>("props" to props)
+        if (ontology.sources.isNotEmpty()) {
+            properties["sourceSystem"] =
+                enumOf(ontology.sources.map { it.name }, "The source the fact is stated as (default manual); the policy decides who may")
+        }
+        return linkedMapOf(
+            "name" to "upsert_${type.name}",
+            "title" to "Create or update a ${type.name}",
+            "description" to
+                listOfNotNull(
+                    type.description?.trim(),
+                    "Creates the ${type.name}, or replaces the properties of the one with the same key. Needs graph:write and a " +
+                        "role that may create or update it.",
+                ).joinToString(" "),
+            "nodeType" to type.name,
+            "inputSchema" to objectSchema(properties, listOf("props")),
+            "annotations" to linkedMapOf("readOnlyHint" to false, "destructiveHint" to false, "idempotentHint" to true, "openWorldHint" to false),
+        )
+    }
+
+    private fun propertySchema(property: GenProperty): Map<String, Any?> {
+        val schema = linkedMapOf<String, Any?>()
+        when (property.type) {
+            "int" -> schema["type"] = "integer"
+            "float" -> schema["type"] = "number"
+            "boolean" -> schema["type"] = "boolean"
+            "string[]" -> {
+                schema["type"] = "array"
+                schema["items"] = mapOf("type" to "string")
+            }
+            "instant" -> {
+                schema["type"] = "string"
+                schema["format"] = "date-time"
+            }
+            else -> schema["type"] = "string"
+        }
+        FORMATS[property.format]?.let { if (schema["type"] == "string") schema["format"] = it }
+        property.description?.let { schema["description"] = it }
+        property.enum?.takeIf { it.isNotEmpty() }?.let { schema["enum"] = it }
+        property.examples.takeIf { it.isNotEmpty() }?.let { schema["examples"] = it }
+        property.deprecated?.let {
+            schema["deprecated"] = true
+            schema["description"] =
+                listOfNotNull(
+                    property.description,
+                    "Deprecated since ${it.since}" + (it.replacedBy?.let { by -> "; use $by" } ?: "") + ".",
+                ).joinToString(" ")
+        }
+        return schema
+    }
+
+    private fun read(
+        name: String,
+        title: String,
+        description: String,
+        properties: Map<String, Any?>,
+        required: List<String> = emptyList(),
+    ): Map<String, Any?> =
+        linkedMapOf(
+            "name" to name,
+            "title" to title,
+            "description" to description,
+            "inputSchema" to objectSchema(properties, required),
+            "annotations" to linkedMapOf("readOnlyHint" to true, "destructiveHint" to false, "idempotentHint" to true, "openWorldHint" to false),
+        )
+
+    private fun objectSchema(
+        properties: Map<String, Any?>,
+        required: List<String>,
+    ): Map<String, Any?> =
+        linkedMapOf<String, Any?>("type" to "object", "properties" to properties).apply {
+            if (required.isNotEmpty()) put("required", required)
+            put("additionalProperties", false)
+        }
+
+    private fun string(description: String) = linkedMapOf("type" to "string", "description" to description)
+
+    private fun dateTime(description: String) = linkedMapOf("type" to "string", "format" to "date-time", "description" to description)
+
+    private fun integer(
+        description: String,
+        minimum: Int,
+        maximum: Int,
+    ) = linkedMapOf("type" to "integer", "minimum" to minimum, "maximum" to maximum, "description" to description)
+
+    private fun number(
+        description: String,
+        minimum: Int,
+        maximum: Int,
+    ) = linkedMapOf("type" to "number", "minimum" to minimum, "maximum" to maximum, "description" to description)
+
+    private fun enumOf(
+        values: List<String>,
+        description: String?,
+    ): Map<String, Any?> =
+        linkedMapOf<String, Any?>("type" to "string", "enum" to values).apply { description?.let { put("description", it) } }
+
+    private fun arrayOf(
+        items: Map<String, Any?>,
+        description: String,
+    ) = linkedMapOf("type" to "array", "items" to items, "description" to description)
+}

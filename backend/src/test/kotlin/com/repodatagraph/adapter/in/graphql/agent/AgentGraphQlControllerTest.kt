@@ -105,7 +105,12 @@ class AgentGraphQlControllerTest {
         }
     }
 
-    private fun send(body: String) = mockMvc.perform(post("/graphql/agent").contentType(MediaType.APPLICATION_JSON).content(body))
+    private fun send(
+        body: String,
+        from: String = "127.0.0.1",
+    ) = mockMvc.perform(
+        post("/graphql/agent").contentType(MediaType.APPLICATION_JSON).content(body).with { it.apply { remoteAddr = from } },
+    )
 
     private val whoOwnsId get() = queries.byName("whoOwns")!!.id
 
@@ -175,9 +180,10 @@ class AgentGraphQlControllerTest {
     @Test
     fun `a caller over its rate is told when to come back`() {
         answers(mapOf("owners" to null))
-        repeat(3) { send("""{"id": "whoOwns"}""").andExpect(status().isOk) }
+        // A caller of its own: the other tests here draw on the bucket of the address they come from.
+        repeat(3) { send("""{"id": "whoOwns"}""", from = "10.9.9.9").andExpect(status().isOk) }
 
-        send("""{"id": "whoOwns"}""")
+        send("""{"id": "whoOwns"}""", from = "10.9.9.9")
             .andExpect(status().isTooManyRequests)
             .andExpect(header().exists("Retry-After"))
             .andExpect(jsonPath("$.error").value("rate_limited"))

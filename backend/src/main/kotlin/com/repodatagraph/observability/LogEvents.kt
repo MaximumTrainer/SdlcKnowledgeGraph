@@ -162,6 +162,18 @@ object LogEvents {
     ) =
         EventLog.emit("policy.unavailable", Level.ERROR, "authorisation policy could not be evaluated; refusing the request", mapOf("entrypoint" to entrypoint), security = true, cause = cause)
 
+    /** An agent asked the graph through the agent query API or the MCP endpoint (#31, */
+    fun agentQuery(
+        surface: String,
+        query: String,
+        persistedQueryId: String,
+        principal: String,
+        kind: String,
+        outcome: String,
+        durationMs: Int,
+    ) =
+        EventLog.emit("agent.query", Level.INFO, "agent query answered", mapOf("surface" to surface, "query" to query, "persistedQueryId" to persistedQueryId, "principal" to principal, "kind" to kind, "outcome" to outcome, "durationMs" to durationMs), security = true)
+
     /** The API started with no AUTH_ISSUER_URI, the anonymous read-only mode (#118). Reads need no token and every write is refused as read-only, so nothing is written by nobody; AuthGuard lets this start only with SDLC_READ_ONLY=true. Logged on every start. */
     fun authAnonymousReadonly() =
         EventLog.emit("auth.anonymous.readonly", Level.WARN, "no identity provider; serving reads to anyone and refusing every write", mapOf(), security = true)

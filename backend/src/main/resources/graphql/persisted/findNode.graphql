@@ -1,0 +1,16 @@
+# A node by its id, Type:key, with its provenance: where the fact came from, when, and how sure.
+# Null when there is no such node, or the policy does not let the caller see it.
+query findNode($id: ID!, $asOf: String) {
+  node(id: $id, asOf: $asOf) {
+    __typename
+    id
+    key
+    provenance {
+      sourceSystem
+      observedAt
+      confidence
+      inferred
+      stale
+    }
+  }
+}
