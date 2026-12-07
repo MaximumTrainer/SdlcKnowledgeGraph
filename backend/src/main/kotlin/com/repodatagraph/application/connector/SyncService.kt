@@ -171,6 +171,9 @@ class SyncService(
             // finished must already see the watermark and the last success it moved, not race them.
             recorder.recordState(name, runId, outcome.status, outcome.watermark)
             recorder.recordRun(runId, registered, mode, outcome.status, outcome.totals, outcome.watermark, outcome.error)
+            // Free before the announcement: its listeners (the link engine) run on this thread, and
+            // a caller who already sees the run finished must be able to start the next one.
+            running.remove(name)
             events.publishEvent(SyncRunCompleted(name, runId, mode, outcome.status))
         } finally {
             running.remove(name)
