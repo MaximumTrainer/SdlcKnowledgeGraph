@@ -56,7 +56,7 @@ class ChangeFeedSteps(
         name: String,
         role: String,
     ) {
-        users[name] = agents.user(name, scopesFor(role), role)
+        users[name] = agents.user(name, scopesFor(role), role).also { agents.rememberUser(name, it) }
     }
 
     @Given("the change log is empty")
