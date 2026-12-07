@@ -90,3 +90,17 @@ lifecycle:
     directory: build/lifecycle-archive
   migrations:
     location: classpath:ontology/migrations-fixture/
+
+# The change feed (#76): webhooks may reach the fake receiver on loopback over plain http, which a
+# deployment refuses; and everything that waits - the dispatcher, the stream, the retry backoff - is
+# quick, so a scenario sees a retry and a dead letter in seconds rather than an hour. The lag a stream
+# tolerates is small, so one scenario can prove a client is told it fell behind.
+changefeed:
+  allow-private-targets: true
+  allow-insecure-targets: true
+  max-attempts: 3
+  backoff: [PT0.2S]
+  dispatch-interval: PT0.2S
+  poll-interval: PT0.2S
+  heartbeat: PT1S
+  max-lag: 5
