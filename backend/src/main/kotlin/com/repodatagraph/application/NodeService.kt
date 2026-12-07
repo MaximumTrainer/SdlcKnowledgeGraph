@@ -1,5 +1,6 @@
 package com.repodatagraph.application
 
+import com.repodatagraph.application.agents.OutcomeHook
 import com.repodatagraph.domain.exception.ImmutableIdentityException
 import com.repodatagraph.domain.exception.ManagedNodeTypeException
 import com.repodatagraph.domain.exception.NodeAlreadyMergedException
@@ -46,6 +47,8 @@ class NodeService(
     private val statedProvenance: StatedProvenance,
     /** Offered every node written, to fold a digest-less artifact into its digest's node (#98, FR-2). */
     private val folding: IdentityFolding = IdentityFolding.NONE,
+    /** Offered every node written, to link one that names an agent decision to it as its outcome (#78). */
+    private val outcomes: OutcomeHook = OutcomeHook.NONE,
 ) : NodeUseCase {
     override fun create(
         type: String,
@@ -74,6 +77,7 @@ class NodeService(
             LogEvents.nodeCreated(type, key.key, props.keys.sorted())
             metrics.node(type, WriteOutcome.CREATED)
             folding.afterWrite(it)
+            outcomes.afterWrite(it)
         }
     }
 
@@ -163,6 +167,7 @@ class NodeService(
             return graphStore.upsertNode(GraphNode(existing.key, expanded, provenance)).also {
                 metrics.node(type, WriteOutcome.UPDATED)
                 folding.afterWrite(it)
+                outcomes.afterWrite(it)
             }
         }
         // A changed key renames the node only when the write carries the alias the node already

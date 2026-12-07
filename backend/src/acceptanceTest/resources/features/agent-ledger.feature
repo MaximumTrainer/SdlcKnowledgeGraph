@@ -25,14 +25,14 @@ Feature: Agent decision ledger
 
   Scenario: Queries inside a run are captured automatically
     Given copilot has an open run
-    When copilot POSTs /graphql/agent whoOwns for "Repository:github.com/acme/payments" with header X-Sdlc-Run-Id set to the run
+    When copilot POSTs /graphql/agent nodeNeighbourhood for "Repository:github.com/acme/payments" with header X-Sdlc-Run-Id set to the run
     And copilot records a decision with cites "auto"
     Then the decision CITES "Team:payments-team"
 
   Scenario: A run another key owns cannot be written to
     Given copilot has an open run
     And an API key "other-bot" with kind "agent" and role "agent-reader"
-    When other-bot POSTs /graphql/agent whoOwns for "Repository:github.com/acme/payments" with header X-Sdlc-Run-Id set to the run
+    When other-bot POSTs /graphql/agent nodeNeighbourhood for "Repository:github.com/acme/payments" with header X-Sdlc-Run-Id set to the run
     Then the response status is 403
 
   Scenario: A user cannot start a run

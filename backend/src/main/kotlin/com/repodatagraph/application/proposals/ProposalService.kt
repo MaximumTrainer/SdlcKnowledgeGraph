@@ -1,5 +1,6 @@
 package com.repodatagraph.application.proposals
 
+import com.repodatagraph.application.agents.OutcomeHook
 import com.repodatagraph.domain.exception.FactAlreadyAssertedException
 import com.repodatagraph.domain.exception.InvalidQueryParameterException
 import com.repodatagraph.domain.exception.PreviouslyRejectedException
@@ -14,6 +15,8 @@ import com.repodatagraph.domain.model.Asserted
 import com.repodatagraph.domain.model.AuditEvent
 import com.repodatagraph.domain.model.CandidateQuery
 import com.repodatagraph.domain.model.CandidateStatus
+import com.repodatagraph.domain.model.DecisionRefMatcher
+import com.repodatagraph.domain.model.GraphNode
 import com.repodatagraph.domain.model.NodeKey
 import com.repodatagraph.domain.model.Proposal
 import com.repodatagraph.domain.model.ProposalCursor
@@ -72,6 +75,8 @@ class ProposalService(
     private val metrics: ProposalMetrics,
     private val clock: Clock,
     private val ids: () -> String = { UUID.randomUUID().toString() },
+    /** Offered each decided proposal, to link one that names an agent decision to it as its outcome (#78). */
+    private val outcomes: OutcomeHook = OutcomeHook.NONE,
 ) : ProposalUseCase {
     override fun propose(submission: ProposalSubmission): Proposal {
         val subject = subjects.current()
@@ -113,6 +118,7 @@ class ProposalService(
                 rationale = submission.rationale?.trim()?.ifBlank { null },
                 evidence = submission.evidence,
                 createdAt = now,
+                decisionRef = DecisionRefMatcher.of(submission.decisionRef),
                 supersedes = create.supersedes,
                 warnings = warnings(valid),
             )
@@ -277,6 +283,11 @@ class ProposalService(
             ) + listOfNotNull(applied?.id?.let { "applied" to it }) + listOfNotNull(decided.reason?.let { "reason" to it })
         // The audit trail is best effort, as every write's is: a fact store that is down does not undo the decision.
         runCatching { audit.recordEvent(AuditEvent(ids(), event, actor = by, timestamp = clock.instant(), details = details)) }
+        decided.decisionRef?.let { ref ->
+            val at = decided.decidedAt ?: clock.instant()
+            val props = mapOf("status" to decided.status.wireName, DECISION_REF to ref)
+            outcomes.afterWrite(GraphNode(NodeKey(PROPOSAL, decided.id), props, Provenance.stated(decided.sourceSystem, at, null)))
+        }
     }
 
     /** Logs and counts a proposal the queue refused, then throws [refusal]. */
@@ -346,5 +357,7 @@ class ProposalService(
         const val REJECTED = "rejected"
         const val AUTO = "auto"
         const val MAX_REASON_LENGTH = 1000
+        const val PROPOSAL = "Proposal"
+        const val DECISION_REF = "decisionRef"
     }
 }

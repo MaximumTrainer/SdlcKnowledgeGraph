@@ -261,6 +261,48 @@ object LogEvents {
     ) =
         EventLog.emit("proposal.decided", Level.INFO, "proposal decided", mapOf("proposal" to proposal, "targetKey" to targetKey, "decision" to decision, "by" to by), security = true)
 
+    /** An agent or service started a run in the decision ledger (#78). Names the run, the agent and its host, never the goal. */
+    fun agentRunStarted(
+        run: String,
+        agent: String,
+        host: String,
+    ) =
+        EventLog.emit("agent.run.started", Level.INFO, "agent run started", mapOf("run" to run, "agent" to agent, "host" to host))
+
+    /** A run was finished by its agent, or abandoned after the run timeout (#78). Names the run, the agent and how it ended. */
+    fun agentRunFinished(
+        run: String,
+        agent: String,
+        status: String,
+    ) =
+        EventLog.emit("agent.run.finished", Level.INFO, "agent run finished", mapOf("run" to run, "agent" to agent, "status" to status))
+
+    /** An agent recorded a decision in a run (#78). Names the decision, its run, the agent, its kind and target, and how many facts it cited, never its rationale. */
+    fun agentDecisionRecorded(
+        decision: String,
+        run: String,
+        agent: String,
+        kind: String,
+        target: String,
+        cited: Int,
+    ) =
+        EventLog.emit("agent.decision.recorded", Level.INFO, "agent decision recorded", mapOf("decision" to decision, "run" to run, "agent" to agent, "kind" to kind, "target" to target, "cited" to cited))
+
+    /** A deployment, pull request, incident or proposal named a decision's correlation id and was linked to it as its outcome (#78), or named one no decision holds. */
+    fun agentOutcomeLinked(
+        node: String,
+        outcomeKind: String,
+        matched: Boolean,
+    ) =
+        EventLog.emit("agent.outcome.linked", Level.INFO, "agent decision outcome linked", mapOf("node" to node, "outcomeKind" to outcomeKind, "matched" to matched))
+
+    /** What a query inside a run answered could not be recorded as consulted by the run (#78); the answer was returned all the same. */
+    fun agentConsultedFailed(
+        run: String,
+        error: String,
+    ) =
+        EventLog.emit("agent.consulted.failed", Level.WARN, "agent run consulted not recorded", mapOf("run" to run, "error" to error))
+
     /** A subscription to the change feed was created. Names it, its owner and the host it posts to, never its secret or full url. */
     fun changefeedSubscriptionCreated(
         subscription: String,

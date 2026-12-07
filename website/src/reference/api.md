@@ -8,6 +8,12 @@ thing interactively at `/swagger-ui.html`.
 
 | Method | Path | Summary | Responses |
 | --- | --- | --- | --- |
+| `GET` | `/api/v1/agent-runs` | The runs, newest first, filtered by agent, status and start | 200 |
+| `POST` | `/api/v1/agent-runs` | Start a run | 200 |
+| `GET` | `/api/v1/agent-runs/{id}` | One run with its decisions, their citations and their outcomes | 200 |
+| `POST` | `/api/v1/agent-runs/{id}/consulted` | Record node ids a query elsewhere answered as consulted by the run | 200 |
+| `POST` | `/api/v1/agent-runs/{id}/decisions` | Record a decision in a run | 200 |
+| `POST` | `/api/v1/agent-runs/{id}/finish` | Finish a run, once | 200 |
 | `GET` | `/api/v1/agent/queries` | List the persisted GraphQL queries an agent may run, with their ids and variables | 200 |
 | `GET` | `/api/v1/changes` | A page of the graph's changes after a cursor | 200 |
 | `GET` | `/api/v1/changes/stream` | Follow the graph's changes as Server-Sent Events | 200 |
@@ -22,6 +28,7 @@ thing interactively at `/swagger-ui.html`.
 | `GET` | `/api/v1/edges` | Every relationship touching a node, under the name this end sees, now or as of an instant (#93) | 200 |
 | `POST` | `/api/v1/edges` | State a relationship between two existing nodes, as manual or as a source the caller's scopes allow | 200 |
 | `GET` | `/api/v1/freshness` | Each source's last successful sync and its lag against the source's freshness window | 200 |
+| `GET` | `/api/v1/graph/agent-activity` | The decisions that acted on or cited a node, newest first | 200 |
 | `GET` | `/api/v1/graph/cloud-resources` | Cloud resources owned by a repository | 200 |
 | `GET` | `/api/v1/graph/dependencies` | Repositories this repository depends on | 200 |
 | `GET` | `/api/v1/graph/dependents` | Repositories that depend on this repository | 200 |

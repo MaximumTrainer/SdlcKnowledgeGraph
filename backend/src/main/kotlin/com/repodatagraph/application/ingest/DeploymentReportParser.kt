@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.repodatagraph.domain.exception.InvalidGitRemoteException
 import com.repodatagraph.domain.identity.GitRemoteParser
+import com.repodatagraph.domain.model.DecisionRefMatcher
 import org.springframework.stereotype.Component
 import java.time.Instant
 import java.time.format.DateTimeParseException
@@ -53,6 +54,9 @@ class DeploymentReportParser(
                 deployedBy = root.path("deployedBy").asText("").ifBlank { null },
                 runUrl = checkNotNull(runUrl),
                 pipeline = ReportedPipeline(provider, checkNotNull(workflowPath)),
+                decisionRef =
+                    DecisionRefMatcher.of(root.path("decisionRef").asText(""))
+                        ?: DecisionRefMatcher.inText(root.path("commitMessage").asText("")),
             ),
         )
     }

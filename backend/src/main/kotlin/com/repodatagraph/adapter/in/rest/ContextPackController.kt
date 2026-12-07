@@ -10,9 +10,11 @@ import com.repodatagraph.domain.model.PackRequest
 import com.repodatagraph.domain.model.RenderedPack
 import com.repodatagraph.domain.policy.Subject
 import com.repodatagraph.domain.policy.SubjectKind
+import com.repodatagraph.domain.port.`in`.AgentLedgerUseCase
 import com.repodatagraph.domain.port.`in`.ContextPackUseCase
 import com.repodatagraph.domain.port.out.CurrentSubject
 import com.repodatagraph.observability.ContextPackMetrics
+import com.repodatagraph.observability.LogEvents
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.headers.Header
 import io.swagger.v3.oas.annotations.media.Content
@@ -53,6 +55,7 @@ class ContextPackController(
     private val metrics: ContextPackMetrics? = null,
     private val limiter: AgentRateLimiter? = null,
     private val subjects: CurrentSubject? = null,
+    private val ledger: AgentLedgerUseCase? = null,
 ) {
     @PostMapping("/api/v1/context-pack")
     @Operation(
@@ -89,13 +92,31 @@ class ContextPackController(
     ): ResponseEntity<Any> {
         val pack = PackRequest.of(request.fields())
         rateLimited(http)?.let { return it }
+        // Inside a run (#78, ADR-0022): the run must be the caller's own and open, and its citations are consulted.
+        val runId = http.getHeader(RUN_HEADER)?.trim()?.ifBlank { null }
+        if (runId != null) ledger?.openRun(runId)
         val rendered = useCase.render(pack)
         metrics?.record(rendered)
+        if (runId != null) consulted(runId, rendered)
         return ResponseEntity
             .ok()
             .contentType(MediaType.parseMediaType("${rendered.format.mediaType};charset=UTF-8"))
             .header(MANIFEST_HEADER, header(rendered))
             .body(rendered.body)
+    }
+
+    /** The nodes a pack cites as `[nN]`, recorded as consulted by the run; the pack stands whatever the ledger makes of it. */
+    private fun consulted(
+        runId: String,
+        rendered: RenderedPack,
+    ) {
+        val ids =
+            rendered.manifest.citations.values
+                .filter { it.type == null }
+                .map { it.id }
+        if (ids.isEmpty()) return
+        runCatching { ledger?.consulted(runId, ids, QUERY) }
+            .onFailure { LogEvents.agentConsultedFailed(runId, it.javaClass.simpleName) }
     }
 
     /** An agent or anonymous caller past its rate: 429 with when to retry. A person or a service is not limited here. */
@@ -142,6 +163,8 @@ class ContextPackController(
     companion object {
         const val MANIFEST_HEADER = "X-Sdlc-Context-Manifest"
         private const val LIMIT_KEY = "context-pack"
+        private const val RUN_HEADER = "X-Sdlc-Run-Id"
+        private const val QUERY = "context_pack"
         private const val CITATIONS = "citations"
         private const val CITATIONS_OMITTED = "citationsOmitted"
 

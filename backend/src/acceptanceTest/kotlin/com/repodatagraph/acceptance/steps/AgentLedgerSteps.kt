@@ -39,7 +39,7 @@ class AgentLedgerSteps(
     private val refs = mutableMapOf<String, String>()
     private var deploymentId: String? = null
 
-    @When("copilot POSTs /api/v1/agent-runs with goal {string} and host {string}")
+    @When("copilot POSTs \\/api\\/v1\\/agent-runs with goal {string} and host {string}")
     fun copilotStartsARun(
         goal: String,
         host: String,
@@ -110,12 +110,13 @@ class AgentLedgerSteps(
         assertTrue(world.lastBody().path("missing").any { it.asText() == nodeId }, world.lastResponse().body)
     }
 
-    @When("{word} POSTs /graphql/agent whoOwns for {string} with header X-Sdlc-Run-Id set to the run")
+    @When("{word} POSTs \\/graphql\\/agent nodeNeighbourhood for {string} with header X-Sdlc-Run-Id set to the run")
     fun postsWhoOwnsInTheRun(
         who: String,
         nodeId: String,
     ) {
-        val body = mapOf("id" to "whoOwns", "variables" to mapOf("nodeId" to nodeId))
+        // nodeNeighbourhood reads only fields the policy filters, so an agent-reader may run it (ADR-0020).
+        val body = mapOf("id" to "nodeNeighbourhood", "variables" to mapOf("id" to nodeId))
         world.exchangeAs(agent(who), HttpMethod.POST, "/graphql/agent", body, mapOf(RUN_HEADER to checkNotNull(runId)))
     }
 
@@ -131,7 +132,7 @@ class AgentLedgerSteps(
         assertTrue(decision().path("cites").any { it.path("nodeId").asText() == nodeId }, decision().toString())
     }
 
-    @When("alice POSTs /api/v1/agent-runs")
+    @When("alice POSTs \\/api\\/v1\\/agent-runs")
     fun alicePostsARun() {
         val alice = agents.userAuthorization("alice") ?: error("no user alice")
         world.exchangeAs(alice, HttpMethod.POST, RUNS, mapOf("goal" to "do something", "host" to "laptop"))
@@ -233,7 +234,7 @@ class AgentLedgerSteps(
         assertTrue(total >= minimum, "$name is $total")
     }
 
-    @When("I GET /api/v1/graph/agent-activity?nodeId=Repository:github.com/acme/payments")
+    @When("I GET \\/api\\/v1\\/graph\\/agent-activity?nodeId=Repository:github.com\\/acme\\/payments")
     fun iGetTheAgentActivity() {
         world.get("/api/v1/graph/agent-activity?nodeId=Repository:$PAYMENTS")
     }
@@ -272,7 +273,7 @@ class AgentLedgerSteps(
         assertEquals("deployment.failed", decision.path("outcomes")[0].path("outcomeKind").asText(), decision.toString())
     }
 
-    @When("I GET /api/v1/agent-runs?agentId=copilot")
+    @When("I GET \\/api\\/v1\\/agent-runs?agentId=copilot")
     fun iListTheRuns() {
         world.get("$RUNS?agentId=$AGENT")
     }

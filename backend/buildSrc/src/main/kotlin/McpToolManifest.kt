@@ -34,7 +34,7 @@ object McpToolManifest {
     private fun manifest(ontology: GenOntology): Map<String, Any?> =
         linkedMapOf(
             "ontologyVersion" to ontology.version,
-            "tools" to readTools(ontology) + proposeTool(ontology) + ontology.nodeTypes.filterNot { it.meta }.map { upsertTool(it, ontology) },
+            "tools" to readTools(ontology) + proposeTool(ontology) + runTools() + ontology.nodeTypes.filterNot { it.meta }.map { upsertTool(it, ontology) },
         )
 
     private fun readTools(ontology: GenOntology): List<Map<String, Any?>> {
@@ -270,6 +270,109 @@ object McpToolManifest {
             "annotations" to linkedMapOf("readOnlyHint" to false, "destructiveHint" to false, "idempotentHint" to false, "openWorldHint" to false),
         )
     }
+
+    /**
+     * The decision ledger's tools (#78, ADR-0026): a run started, the decisions made in it with the
+     * facts they cite, and its finish. Any agent may call them; they record what it did, never a fact.
+     */
+    private fun runTools(): List<Map<String, Any?>> {
+        val runId = string("The run, as start_run answered it; the run your host set with X-Sdlc-Run-Id when omitted")
+        val cite =
+            objectSchema(
+                linkedMapOf(
+                    "nodeId" to string("A node you relied on, Type:key"),
+                    "query" to string("The tool or query that answered it, such as blast_radius"),
+                ),
+                listOf("nodeId"),
+            )
+        val cites =
+            linkedMapOf(
+                "description" to "The facts you relied on, or \"auto\" for every node your read tools answered inside the run",
+                "oneOf" to listOf(enumOf(listOf("auto"), null), arrayOf(cite, "The facts, each with the query that found it")),
+            )
+        val edge =
+            objectSchema(
+                linkedMapOf(
+                    "type" to string("The relationship's type, such as DEPENDS_ON"),
+                    "fromId" to string("Its from end, Type:key"),
+                    "toId" to string("Its to end, Type:key"),
+                ),
+                listOf("type", "fromId", "toId"),
+            )
+        val risk =
+            objectSchema(
+                linkedMapOf(
+                    "blastRadiusNodes" to linkedMapOf("type" to "integer", "minimum" to 0, "description" to "How many nodes the change reaches"),
+                    "maxConfidence" to number("The highest confidence among the facts weighed", 0, 1),
+                    "minConfidence" to number("The lowest", 0, 1),
+                    "truncated" to boolean("Whether the answer weighed was cut short"),
+                ),
+                emptyList(),
+            )
+        val writes = linkedMapOf("readOnlyHint" to false, "destructiveHint" to false, "idempotentHint" to false, "openWorldHint" to false)
+        return listOf(
+            linkedMapOf(
+                "name" to "start_run",
+                "title" to "Start a run",
+                "description" to
+                    "Start a run before you act: the decisions you record go in it. Answers the runId; pass it to record_decision " +
+                    "and finish_run, or have your host send it as X-Sdlc-Run-Id so what your read tools answer is recorded as consulted.",
+                "inputSchema" to
+                    objectSchema(
+                        linkedMapOf(
+                            "goal" to bounded("What the run is for, in a sentence", MAX_GOAL),
+                            "host" to string("Where you run, such as github-actions; mcp when omitted"),
+                            "externalRef" to string("A link to the run where it ran, such as a workflow run's URL"),
+                        ),
+                        listOf("goal"),
+                    ),
+                "annotations" to writes,
+            ),
+            linkedMapOf(
+                "name" to "record_decision",
+                "title" to "Record a decision",
+                "description" to
+                    "Record what you did or deliberately did not do, on which node, why, and the facts you relied on. Answers the " +
+                    "trailer to paste on its own line in the commit message or pull request body it leads to, so what came of it " +
+                    "is linked back. The ledger keeps the rationale you give; never put prompts or secrets in it.",
+                "inputSchema" to
+                    objectSchema(
+                        linkedMapOf(
+                            "runId" to runId,
+                            "kind" to enumOf(listOf("act", "abstain", "propose", "escalate"), "Acted, declined, proposed a fact, or handed to a person"),
+                            "action" to bounded("What, such as open-pr or promote", MAX_ACTION),
+                            "target" to string("The node acted on, Type:key"),
+                            "rationale" to bounded("Why, in a sentence or two", MAX_RATIONALE),
+                            "cites" to cites,
+                            "citedEdges" to arrayOf(edge, "Relationships you relied on"),
+                            "riskAssessment" to risk,
+                        ),
+                        listOf("kind", "action", "target", "rationale"),
+                    ),
+                "annotations" to writes,
+            ),
+            linkedMapOf(
+                "name" to "finish_run",
+                "title" to "Finish a run",
+                "description" to "Finish the run, once. A run left open is marked abandoned after the run timeout.",
+                "inputSchema" to
+                    objectSchema(
+                        linkedMapOf("runId" to runId, "status" to enumOf(listOf("succeeded", "failed", "abandoned"), "How it ended")),
+                        listOf("status"),
+                    ),
+                "annotations" to writes,
+            ),
+        )
+    }
+
+    private fun bounded(
+        description: String,
+        maxLength: Int,
+    ) = linkedMapOf("type" to "string", "maxLength" to maxLength, "description" to description)
+
+    private const val MAX_GOAL = 1000
+    private const val MAX_ACTION = 200
+    private const val MAX_RATIONALE = 2000
 
     private fun upsertTool(
         type: GenNodeType,

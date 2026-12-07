@@ -49,7 +49,8 @@ class McpToolCatalogTest {
         assertEquals(
             McpToolCalls.READ_TOOLS,
             catalog.tools
-                .filter { it.nodeType == null && it.requiresRole == null }
+                // The run tools (#78) write the ledger, and are not reads.
+                .filter { it.nodeType == null && it.requiresRole == null && it.name !in McpToolCalls.RUN_TOOLS }
                 .map { it.name }
                 .toSet(),
         )

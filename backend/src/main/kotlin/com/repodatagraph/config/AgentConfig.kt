@@ -100,6 +100,7 @@ class AgentConfig {
             requestId = MDC.get(RequestIdFilter.MDC_KEY) ?: request.getHeader(RequestIdFilter.HEADER),
             remote = ClientAddress.of(request),
             roles = subject.roles,
+            runId = request.getHeader(McpToolCalls.RUN_HEADER)?.trim()?.ifBlank { null },
         )
     }
 }

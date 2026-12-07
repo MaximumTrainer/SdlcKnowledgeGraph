@@ -8,8 +8,8 @@ import com.repodatagraph.domain.exception.RunFinishedException
 import com.repodatagraph.domain.exception.RunNotFoundException
 import com.repodatagraph.domain.exception.RunNotOwnedException
 import com.repodatagraph.domain.model.AgentRun
-import com.repodatagraph.domain.model.Citation
 import com.repodatagraph.domain.model.Decision
+import com.repodatagraph.domain.model.DecisionCitation
 import com.repodatagraph.domain.model.DecisionKind
 import com.repodatagraph.domain.model.DecisionSubmission
 import com.repodatagraph.domain.model.Outcome
@@ -85,7 +85,7 @@ class AgentRunControllerTest {
             decisionRef = REF,
             cites =
                 listOf(
-                    Citation(
+                    DecisionCitation(
                         nodeId = "Repository:github.com/acme/shared-lib",
                         query = "blastRadius",
                         confidenceSeen = 0.95,

@@ -1,6 +1,7 @@
 package com.repodatagraph.adapter.out.servicenow
 
 import com.repodatagraph.domain.identity.GitRemoteParser
+import com.repodatagraph.domain.model.DecisionRefMatcher
 import com.repodatagraph.domain.model.NodeKey
 import com.repodatagraph.domain.ontology.IdentityResolver
 import com.repodatagraph.domain.port.out.connector.EdgeUpsert
@@ -126,6 +127,8 @@ class ServiceNowMapper(
                     ServiceNowTime.parse(row.value("resolved_at"))?.let { put("resolvedAt", it) }
                     row.display("close_code")?.let { put("closeCode", it) }
                     row.display("assignment_group")?.let { put("assignmentGroup", it) }
+                    // The agent decision the incident came of (#78), when a responder or an agent named it.
+                    DecisionRefMatcher.of(row.value(DECISION_FIELD))?.let { put("decisionRef", it) }
                 }
         val key = identityResolver.keyFor(INCIDENT, props)
 
@@ -209,6 +212,7 @@ class ServiceNowMapper(
         const val CONFIGURATION_ITEM = "ConfigurationItem"
         const val CHANGE_REQUEST = "ChangeRequest"
         const val INCIDENT = "Incident"
+        const val DECISION_FIELD = "u_sdlc_decision"
         const val REPOSITORY = "Repository"
         const val DEPENDS_ON = "DEPENDS_ON"
         const val AFFECTS = "AFFECTS"

@@ -41,6 +41,8 @@ data class McpCaller(
     val remote: String?,
     /** The roles the caller's token carries; null where it carries no roles claim (#74: a tool may need one). */
     val roles: List<String>? = null,
+    /** The agent run the host set on the session with `X-Sdlc-Run-Id` (#78), which the run tools default to. */
+    val runId: String? = null,
 ) {
     /** The rate limiter's key: the subject, or for the anonymous reader the address it came from. */
     val limiterKey: String get() = if (kind == "anonymous") "anonymous@${remote.orEmpty()}" else "$kind:$subject"

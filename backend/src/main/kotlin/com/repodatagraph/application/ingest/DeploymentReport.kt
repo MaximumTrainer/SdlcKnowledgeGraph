@@ -18,6 +18,8 @@ data class DeploymentReport(
     val deployedBy: String?,
     val runUrl: String,
     val pipeline: ReportedPipeline,
+    /** The agent decision this deployment is the outcome of (#78), from `decisionRef` or a commit message trailer. */
+    val decisionRef: String? = null,
 )
 
 /** An image as the registry names it: `ghcr.io/acme/api`, with its digest and the tag it was pushed under. */

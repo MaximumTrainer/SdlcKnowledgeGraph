@@ -287,6 +287,49 @@ events:
       - { name: targetKey, type: string }
       - { name: decision, type: string }
       - { name: by, type: string }
+  # The agent decision ledger (#78)
+  - name: agent.run.started
+    level: INFO
+    message: agent run started
+    description: An agent or service started a run in the decision ledger (#78). Names the run, the agent and its host, never the goal.
+    fields:
+      - { name: run, type: string }
+      - { name: agent, type: string }
+      - { name: host, type: string }
+  - name: agent.run.finished
+    level: INFO
+    message: agent run finished
+    description: A run was finished by its agent, or abandoned after the run timeout (#78). Names the run, the agent and how it ended.
+    fields:
+      - { name: run, type: string }
+      - { name: agent, type: string }
+      - { name: status, type: string }
+  - name: agent.decision.recorded
+    level: INFO
+    message: agent decision recorded
+    description: An agent recorded a decision in a run (#78). Names the decision, its run, the agent, its kind and target, and how many facts it cited, never its rationale.
+    fields:
+      - { name: decision, type: string }
+      - { name: run, type: string }
+      - { name: agent, type: string }
+      - { name: kind, type: string }
+      - { name: target, type: string }
+      - { name: cited, type: int }
+  - name: agent.outcome.linked
+    level: INFO
+    message: agent decision outcome linked
+    description: A deployment, pull request, incident or proposal named a decision's correlation id and was linked to it as its outcome (#78), or named one no decision holds.
+    fields:
+      - { name: node, type: string }
+      - { name: outcomeKind, type: string }
+      - { name: matched, type: boolean }
+  - name: agent.consulted.failed
+    level: WARN
+    message: agent run consulted not recorded
+    description: What a query inside a run answered could not be recorded as consulted by the run (#78); the answer was returned all the same.
+    fields:
+      - { name: run, type: string }
+      - { name: error, type: string }
   - name: changefeed.subscription.created
     level: INFO
     message: webhook subscription created

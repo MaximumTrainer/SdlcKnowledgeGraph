@@ -48,4 +48,6 @@ data class WhyFailedResult(
     val changedDependencies: List<DeploymentRecord>,
     val precedingSuccessfulDeployment: DeploymentRecord?,
     val reasons: List<FailureReason>,
+    /** What agents decided about its repository or artifact before it, or whose outcome it is (#78 FR6). */
+    val precedingDecisions: List<LedgerEntry> = emptyList(),
 )

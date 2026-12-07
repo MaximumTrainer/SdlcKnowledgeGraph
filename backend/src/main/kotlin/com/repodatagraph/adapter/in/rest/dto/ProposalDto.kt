@@ -35,6 +35,8 @@ data class ProposalRequest(
     val rationale: String? = null,
     @field:Schema(description = "Where it was found: files, lines or links", example = "[\"build.gradle.kts:42\"]")
     val evidence: List<String>? = null,
+    @field:Schema(description = "The agent decision this proposal carries out (#78), as record_decision answered it")
+    val decisionRef: String? = null,
 ) {
     fun toSubmission(force: Boolean) =
         ProposalSubmission(
@@ -47,6 +49,7 @@ data class ProposalRequest(
             rationale = rationale,
             evidence = evidence.orEmpty(),
             force = force,
+            decisionRef = decisionRef,
         )
 }
 
@@ -109,6 +112,8 @@ data class ProposalResponse(
     val validation: ProposalValidationDto,
     @field:Schema(description = "On an acceptance: the fact written")
     val created: AppliedFactDto? = null,
+    @field:Schema(description = "The agent decision this proposal carries out (#78)")
+    val decisionRef: String? = null,
 ) {
     companion object {
         fun of(
@@ -140,6 +145,7 @@ data class ProposalResponse(
             provenance = ProposalProvenanceDto(proposal.sourceSystem, proposal.id, inferred = true, confidence = proposal.confidence),
             validation = ProposalValidationDto(proposal.warnings),
             created = created?.let(AppliedFactDto::of),
+            decisionRef = proposal.decisionRef,
         )
 
         fun of(decision: ProposalDecision) = of(decision.proposal, decision.created)

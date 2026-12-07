@@ -81,6 +81,8 @@ object RouteAuthz {
         scopes: Set<GraphScope>,
     ): AuthzAction =
         when {
+            // Recording in the agent ledger (#78, ADR-0026), on graph:read.
+            method == "POST" && under(path, AGENT_RUNS) -> AuthzAction.RECORD
             GraphScope.ADMIN in scopes -> AuthzAction.ADMIN
             GraphScope.WRITE !in scopes -> if (method == "GET" || method == "HEAD") AuthzAction.READ else AuthzAction.QUERY
             else -> writeActionOf(path) ?: methodActionOf(method)
@@ -200,6 +202,8 @@ object RouteAuthz {
             under(path, SUBSCRIPTIONS) -> subscriptionResource(path, read)
             // The queue is filtered by the types each proposal names (#74).
             under(path, PROPOSALS) -> proposalResource(path, read)
+            // A run, decided as its type; its reads are filtered by what its decisions cite (#78).
+            under(path, AGENT_RUNS) -> keyedResource(path, AGENT_RUNS, AGENT_RUN, read)
             else -> null
         }
 
@@ -214,9 +218,16 @@ object RouteAuthz {
     private fun proposalResource(
         path: String,
         read: Boolean,
+    ): AuthzResource = keyedResource(path, PROPOSALS, PROPOSAL, read)
+
+    private fun keyedResource(
+        path: String,
+        root: String,
+        type: String,
+        read: Boolean,
     ): AuthzResource {
-        val id = path.removePrefix(PROPOSALS).removePrefix("/").substringBefore('/')
-        return AuthzResource(ResourceKind.NODE, type = PROPOSAL, key = id.ifBlank { null }, filtered = read)
+        val id = path.removePrefix(root).removePrefix("/").substringBefore('/')
+        return AuthzResource(ResourceKind.NODE, type = type, key = id.ifBlank { null }, filtered = read)
     }
 
     private fun unlabelled(path: String): Boolean =
@@ -250,10 +261,13 @@ object RouteAuthz {
     private const val PROPOSALS = "/api/v1/proposals"
     private const val PROPOSAL = "Proposal"
     private const val ACCEPT = "/accept"
+    private const val AGENT_RUNS = "/api/v1/agent-runs"
+    private const val AGENT_RUN = "AgentRun"
+    private const val AGENT_ACTIVITY = "/api/v1/graph/agent-activity"
     private const val REJECT = "/reject"
 
     /** A page or a stream of the change feed passes every event through the policy's filter (#76, FR3). */
     private const val CHANGES = "/api/v1/changes"
     private const val CHANGE_STREAM = "/api/v1/changes/stream"
-    private val FILTERED_ENDPOINTS = setOf(NEIGHBOURHOOD, MCP, CONTEXT_PACK, CHANGES, CHANGE_STREAM)
+    private val FILTERED_ENDPOINTS = setOf(NEIGHBOURHOOD, MCP, CONTEXT_PACK, CHANGES, CHANGE_STREAM, AGENT_ACTIVITY)
 }

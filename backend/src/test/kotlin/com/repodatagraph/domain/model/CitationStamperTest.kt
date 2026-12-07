@@ -27,7 +27,7 @@ class CitationStamperTest {
         val citation = CitationStamper.stamp("Repository:github.com/acme/shared-lib", "blastRadius", provenance)
 
         assertEquals(
-            Citation("Repository:github.com/acme/shared-lib", "blastRadius", 0.95, observed, Instant.parse("2026-12-31T00:00:00Z")),
+            DecisionCitation("Repository:github.com/acme/shared-lib", "blastRadius", 0.95, observed, Instant.parse("2026-12-31T00:00:00Z")),
             citation,
         )
     }
