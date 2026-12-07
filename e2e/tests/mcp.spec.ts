@@ -56,6 +56,30 @@ test('a tool call writes and reads as the caller, with citations', async ({ requ
   })
 })
 
+test('context_pack answers a cited Markdown pack and its manifest (#79)', async ({ request }) => {
+  const name = unique('mcp-pack-team')
+  const written = await callTool(request, 'upsert_Team', { props: { name } })
+  expect(written.isError ?? false).toBe(false)
+
+  const pack = await callTool(request, 'context_pack', {
+    anchors: [`Team:${name}`],
+    budget: { maxTokens: 500 }
+  })
+
+  expect(pack.isError ?? false).toBe(false)
+  expect(pack.content).toHaveLength(2)
+  expect(pack.content[0].text).toMatch(
+    /^# Context pack \(1 anchor, depth 2, asOf current, \d+\/500 tokens\)\n/
+  )
+  expect(pack.content[0].text).toContain(`## [n1] Team ${name}  (anchor)`)
+  const manifest = JSON.parse(pack.content[1].text)
+  expect(manifest.citations.n1).toEqual({ id: `Team:${name}` })
+  expect(manifest.packHash).toMatch(/^[0-9a-f]{64}$/)
+  expect(pack.structuredContent.citations.map((cited: { id: string }) => cited.id)).toContain(
+    `Team:${name}`
+  )
+})
+
 test('a viewer is refused a write tool in the policy own words', async ({ browser }) => {
   const page = await (await browser.newContext()).newPage()
   await signIn(page, 'viewer', '/nodes/Team')
