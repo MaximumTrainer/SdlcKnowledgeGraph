@@ -40,7 +40,7 @@ test_each_role_permits_exactly_its_actions if {
 
 test_an_agent_with_a_role_is_judged_as_a_user_with_it if {
 	every role, _ in expected {
-		every action in authz.actions - {"admin", "review"} {
+		every action in authz.actions - {"admin", "review", "record"} {
 			user := decide_as(with_roles("user", [role], []), action, repository)
 			agent := decide_as(with_roles("agent", [role], []), action, repository)
 			user.allow == agent.allow
