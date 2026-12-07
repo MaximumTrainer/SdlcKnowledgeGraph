@@ -12,3 +12,12 @@ import com.fasterxml.jackson.databind.JsonNode
  * was never closed.
  */
 fun JsonNode.says(field: String): Boolean = hasNonNull(field) && path(field).asText().isNotBlank()
+
+private val INDEX = Regex("""\[(\d+)]$""")
+
+/** The node at a dotted [path], where a segment may end in `[i]` to index an array; missing when absent. */
+fun JsonNode.dig(path: String): JsonNode =
+    path.split('.').fold(this) { node, segment ->
+        val index = INDEX.find(segment)
+        if (index == null) node.path(segment) else node.path(segment.substringBefore('[')).path(index.groupValues[1].toInt())
+    }

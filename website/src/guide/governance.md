@@ -31,10 +31,13 @@ refusal:
    confidence 1.0, which claims to be that system of record, so it needs `graph:write:<source>`
    ([#117](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/117)).
 3. **agents**: an agent may never `admin`.
-4. **services.delete**: a service or agent may not delete. This rule is off by default
+4. **agents.api**: the agent query API (`POST /graphql/agent`) refuses the subject kinds in
+   `agent_api.refused_kinds`, which ships as `["user"]`: a person uses `/graphql`
+   ([Agents and MCP](/guide/agents)).
+5. **services.delete**: a service or agent may not delete. This rule is off by default
    (`service_may_delete: true`), because connectors retire what their source stops reporting.
-5. **roles**: what the subject's roles permit. Applies only to a token that carries roles.
-6. **sensitivity**: whether the subject is cleared for the type.
+6. **roles**: what the subject's roles permit. Applies only to a token that carries roles.
+7. **sensitivity**: whether the subject is cleared for the type.
 
 ## Refusals
 
@@ -49,6 +52,7 @@ Any other rule names itself and says why:
 ```json
 403 {"error": "policy denied", "policy": "roles", "reason": "the role viewer may not update Repository"}
 403 {"error": "policy denied", "policy": "agents", "reason": "agents may not perform admin actions"}
+403 {"error": "policy denied", "policy": "agents.api", "reason": "the agent query API is for agents and services; a person uses /graphql"}
 403 {"error": "policy denied", "policy": "sensitivity", "reason": "ServicePrincipal is restricted, above what the subject is cleared for (internal)"}
 ```
 
@@ -68,7 +72,8 @@ The policy ships granting exactly what the scopes always granted. A token withou
 which is every token the development realm and today's deployments issue, is judged by its scopes
 alone. It is also cleared for every sensitivity level, so it sees everything it saw before.
 `DefaultPolicyParityTest` checks every mapped route against every combination of scopes to hold the
-policy to that.
+policy to that. The one rule that refuses a scope-holder is `agents.api`, and it applies only to the
+agent query API, which is new: everything a person could ask before, they still can.
 
 ## Roles
 
@@ -200,6 +205,13 @@ An agent is a service principal registered with `"kind": "agent"`
 judged by the same rules a user with the same roles and scopes meets, with one more: it may never
 `admin`, whatever its scopes. A rise in `sdlc_authz_decisions_total{kind="agent",decision="deny"}`
 is an agent trying what it may not.
+
+Agents ask through the MCP server at `/mcp` or the agent query API at `/graphql/agent`
+([Agents and MCP](/guide/agents)). Neither has a rule of its own beyond `agents.api`: an MCP tool call is
+made as the REST request it stands for, with the caller's own token, and a persisted query is
+decided as a `/graphql` query with `api: agent` in the context
+([ADR-0021](/adr/0021-mcp-server-and-persisted-queries-in-the-api)). The policy revision that
+added `agents.api` is `sdlc-authz-1.1.0`.
 
 ## Changing the policy
 

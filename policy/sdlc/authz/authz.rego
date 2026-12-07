@@ -9,7 +9,7 @@
 #
 # - scopes.rego       what the token must hold for the action (the default policy: today's scopes)
 # - provenance.rego   who may state a fact as a system of record (#117, #95 FR-3)
-# - agents.rego       what an agent may never do, whatever its role
+# - agents.rego       what an agent may never do, whatever its role, and who the agent API is for
 # - roles.rego        what a role, or owning the resource, permits (only for a subject that has roles)
 # - sensitivity.rego  how sensitive a type or property is, and how far the subject is cleared
 #
@@ -38,6 +38,8 @@ denial := d if {
 	d := provenance_denial
 } else := d if {
 	d := agent_denial
+} else := d if {
+	d := agent_api_denial
 } else := d if {
 	d := service_denial
 } else := d if {

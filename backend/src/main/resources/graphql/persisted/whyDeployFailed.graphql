@@ -1,0 +1,46 @@
+# Why a deployment failed: its lineage from commit to environment, the last success before it, the
+# dependencies deployed in between, and the reasons the graph can give.
+query whyDeployFailed($deploymentId: ID!) {
+  whyDeploymentFailed(id: $deploymentId) {
+    deployment {
+      id
+      key
+    }
+    status
+    deployedAt
+    commitSha
+    artifact {
+      id
+      key
+    }
+    repository {
+      id
+      key
+    }
+    pipeline {
+      id
+      key
+    }
+    environment {
+      id
+      key
+    }
+    changedDependencies {
+      id
+      repository
+      commitSha
+      deployedAt
+      status
+    }
+    precedingSuccessfulDeployment {
+      id
+      commitSha
+      deployedAt
+      status
+    }
+    reasons {
+      kind
+      detail
+    }
+  }
+}

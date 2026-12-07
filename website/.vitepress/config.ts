@@ -83,6 +83,7 @@ export default defineConfig({
           { text: 'User guide', link: '/guide/user-guide' },
           { text: 'Authentication', link: '/guide/auth' },
           { text: 'Governance', link: '/guide/governance' },
+          { text: 'Agents and MCP', link: '/guide/agents' },
           { text: 'Ontology', link: '/guide/ontology' },
           { text: 'Adapters (planned)', link: '/guide/adapters' },
           { text: 'Testing and gates', link: '/guide/testing' },

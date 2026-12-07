@@ -27,3 +27,65 @@ test_a_service_that_is_not_an_agent_may if {
 	connector := {"id": "c", "kind": "service", "scopes": all_scopes, "teams": []}
 	decide_as(connector, "admin", {"kind": "endpoint"}).allow
 }
+
+# The agent query API (#31 FR3): /graphql/agent and /mcp are for agents and services. A person uses
+# /graphql, where the same queries are open to them; the anonymous reader of a read-only instance is
+# not a person who signed in, and reads both, as it reads every other route.
+decide_on_agent_api(subject) := d if {
+	d := authz.decision with input as {
+		"subject": subject,
+		"action": "query",
+		"resource": {"kind": "endpoint", "filtered": true},
+		"context": {"mode": "oidc", "api": "agent"},
+	}
+}
+
+test_a_person_is_refused_the_agent_api if {
+	alice := {"id": "alice", "kind": "user", "scopes": ["graph:read"], "roles": ["viewer"], "teams": []}
+	d := decide_on_agent_api(alice)
+	not d.allow
+	d.policy == "agents.api"
+	d.reason == "the agent query API is for agents and services; a person uses /graphql"
+}
+
+test_an_agent_may_use_the_agent_api if {
+	copilot := {"id": "copilot", "kind": "agent", "scopes": ["graph:read"], "roles": ["agent-reader"], "teams": []}
+	decide_on_agent_api(copilot).allow
+}
+
+test_a_service_may_use_the_agent_api if {
+	connector := {"id": "c", "kind": "service", "scopes": ["graph:read"], "teams": []}
+	decide_on_agent_api(connector).allow
+}
+
+test_the_anonymous_reader_may_use_the_agent_api_of_a_read_only_instance if {
+	d := authz.decision with input as {
+		"subject": {"id": "anonymous", "kind": "anonymous", "scopes": [], "teams": []},
+		"action": "query",
+		"resource": {"kind": "endpoint", "filtered": true},
+		"context": {"mode": "anonymous-read-only", "api": "agent"},
+	}
+	d.allow
+}
+
+test_a_person_may_still_query_graphql if {
+	alice := {"id": "alice", "kind": "user", "scopes": ["graph:read"], "roles": ["viewer"], "teams": []}
+	authz.decision.allow with input as {
+		"subject": alice,
+		"action": "query",
+		"resource": {"kind": "endpoint", "filtered": true},
+		"context": {"mode": "oidc"},
+	}
+}
+
+test_the_refused_kinds_are_configuration if {
+	alice := {"id": "alice", "kind": "user", "scopes": ["graph:read"], "roles": ["viewer"], "teams": []}
+	d := authz.decision with input as {
+		"subject": alice,
+		"action": "query",
+		"resource": {"kind": "endpoint", "filtered": true},
+		"context": {"mode": "oidc", "api": "agent"},
+	}
+		with data.sdlc.config.agent_api.refused_kinds as []
+	d.allow
+}

@@ -29,6 +29,12 @@ sealed interface RouteRequirement {
     /** Whatever the operations in the GraphQL document need ([GraphQlScopes]). */
     data object ByGraphQlOperation : RouteRequirement
 
+    /**
+     * Whatever the persisted query the request names needs (#31): `graph:read`, since a persisted
+     * query is only ever a query, and the policy's decision on its document.
+     */
+    data object ByPersistedQuery : RouteRequirement
+
     /** No graph scope: the route is on the public allowlist, for [reason]. */
     data class Public(
         val reason: String,

@@ -36,7 +36,9 @@ answers at all. Those are asserted where the deployment is made, by the workflow
 by the application's own startup check, and the table names where.
 
 Only three actuator endpoints are public, on purpose: the two probes (D1) and `/actuator/info` (D2).
-The web interface proxies exactly those three and nothing else under `/actuator`.
+The web interface proxies exactly those three and nothing else under `/actuator`. Beside `/api/`,
+it proxies two more paths to the API: the MCP server at `/mcp` and the agent query API at
+`/graphql/agent` ([AGENTS.md](AGENTS.md)). The rest of GraphQL, `/graphql` itself, stays private.
 
 ## Read-only is a posture, not access control
 
@@ -66,6 +68,13 @@ Policy Agent server and needs no new machine, secret or setting. Three settings 
 
 When the policy cannot be evaluated, the request is refused with `503 {"error":
 "policy_unavailable"}`, read or write. `GET /api/v1/policy` names the revision in force.
+
+## The agent surfaces need no setting
+
+The MCP server and the agent query API ([AGENTS.md](AGENTS.md),
+[ADR-0021](adr/0021-mcp-server-and-persisted-queries-in-the-api.md)) run in the API's process, under
+the same policy, and are on by default. `SDLC_MCP_ENABLED=false` stops `/mcp` being served. Their
+bounds and rate limit are in the [settings table](AGENTS.md#the-guarantees).
 
 ## Running the suite
 

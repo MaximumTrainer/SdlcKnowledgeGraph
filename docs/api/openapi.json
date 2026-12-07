@@ -1201,6 +1201,7 @@
         "required" : [ "affected", "byType", "depth", "direction", "minConfidence", "root", "truncated" ],
         "type" : "object"
       },
+      "JsonNode" : { },
       "LastRunView" : {
         "properties" : {
           "finishedAt" : {
@@ -1677,6 +1678,45 @@
           }
         },
         "required" : [ "confidence", "edge", "from", "inferred", "to" ],
+        "type" : "object"
+      },
+      "PersistedQueryListResponse" : {
+        "properties" : {
+          "endpoint" : {
+            "type" : "string"
+          },
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PersistedQueryResponse"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "endpoint", "items" ],
+        "type" : "object"
+      },
+      "PersistedQueryResponse" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "document" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "variables" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Variable"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "description", "document", "id", "name", "variables" ],
         "type" : "object"
       },
       "Pipeline" : {
@@ -2794,6 +2834,24 @@
         "required" : [ "error", "format", "supported" ],
         "type" : "object"
       },
+      "Variable" : {
+        "properties" : {
+          "defaultValue" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "required" : {
+            "type" : "boolean"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "required", "type" ],
+        "type" : "object"
+      },
       "WhyFailedResponse" : {
         "properties" : {
           "artifact" : {
@@ -2903,6 +2961,26 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/v1/agent/queries" : {
+      "get" : {
+        "description" : "POST one to /graphql/agent as {\"id\": \"<id or name>\", \"variables\": {...}}, or in the Apollo APQ form {\"extensions\": {\"persistedQuery\": {\"version\": 1, \"sha256Hash\": \"<id>\"}}}.",
+        "operationId" : "list_2",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PersistedQueryListResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List the persisted GraphQL queries an agent may run, with their ids and variables",
+        "tags" : [ "Agents" ]
+      }
+    },
     "/api/v1/connectors" : {
       "get" : {
         "operationId" : "list_1",
@@ -5071,6 +5149,78 @@
         "tags" : [ "Repositories (deprecated links)" ]
       }
     },
+    "/api/v1/resolve" : {
+      "get" : {
+        "description" : "A node id (Type:key), a git remote (git@host:org/repo.git, https://...), a cloud ARN, a ServiceNow sys_id or number, or a bare key. 404 when nothing resolves to it.",
+        "operationId" : "resolve",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "identifier",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NodeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Resolve an identifier in any form a system writes it to the one node it names",
+        "tags" : [ "Nodes" ]
+      }
+    },
+    "/api/v1/search" : {
+      "get" : {
+        "description" : "Case-insensitive. type narrows it to one node type. limit 1..50 (default 20).",
+        "operationId" : "search",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "type",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "default" : 20,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NodePageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Search nodes by part of their name or key, nearest match first",
+        "tags" : [ "Nodes" ]
+      }
+    },
     "/api/v1/service-principals" : {
       "get" : {
         "operationId" : "listServicePrincipals",
@@ -5306,6 +5456,37 @@
         "summary" : "Where a work item is live: every deployment of an artifact containing a change that implements it",
         "tags" : [ "Change Lineage" ]
       }
+    },
+    "/graphql/agent" : {
+      "post" : {
+        "description" : "Only the queries GET /api/v1/agent/queries lists. The answer is GraphQL's, with extensions.meta naming the query, the policy revision, each source's lag in seconds and how many results the policy and the limit cut.",
+        "operationId" : "run",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JsonNode"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "additionalProperties" : { },
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Run a persisted GraphQL query, by its id or name, as an agent",
+        "tags" : [ "Agents" ]
+      }
     }
   },
   "tags" : [ {
@@ -5320,6 +5501,9 @@
   }, {
     "description" : "What each connector run did, newest first",
     "name" : "Sync runs"
+  }, {
+    "description" : "The agent query API and the MCP server's discovery",
+    "name" : "Agents"
   }, {
     "description" : "Typed relationships between nodes",
     "name" : "Edges"

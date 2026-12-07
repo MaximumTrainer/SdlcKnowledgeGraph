@@ -30,6 +30,7 @@ class PolicyReads(
                 .flatten()
                 .distinct()
                 .sorted()
+        PolicyTally.add(result.denied.size)
         if (result.denied.isNotEmpty() || redacted.isNotEmpty()) {
             LogEvents.policyRedacted(subject.id, result.denied.size, redacted)
         }

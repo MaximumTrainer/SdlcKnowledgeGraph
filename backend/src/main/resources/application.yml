@@ -166,6 +166,17 @@ sdlc:
     bundle: ${SDLC_POLICY_BUNDLE:}
     roles-claim: ${SDLC_POLICY_ROLES_CLAIM:sdlc_roles}
     groups-claim: ${OIDC_GROUPS_CLAIM:groups}
+  # The agent surfaces (#31, #97, docs/AGENTS.md, docs/adr/0021): the MCP server at /mcp and the
+  # agent query API at POST /graphql/agent. The bounds hold every persisted query, and the rate limit
+  # is each caller's bucket, shared by both surfaces and kept per instance.
+  agents:
+    mcp-enabled: ${SDLC_MCP_ENABLED:true}
+    max-depth: ${SDLC_AGENT_MAX_DEPTH:8}
+    max-complexity: ${SDLC_AGENT_MAX_COMPLEXITY:500}
+    max-results: ${SDLC_AGENT_MAX_RESULTS:200}
+    rate-limit:
+      requests-per-minute: ${SDLC_AGENT_RATE_LIMIT_RPM:120}
+      burst: ${SDLC_AGENT_RATE_LIMIT_BURST:30}
   # Reported on /actuator/info. The image build stamps the commit it was built from (backend/Dockerfile),
   # so a pipeline can ask the running instance whether it is serving the commit it meant to deploy.
   deployment:

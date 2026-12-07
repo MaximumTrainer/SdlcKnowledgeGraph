@@ -1,0 +1,49 @@
+package com.repodatagraph.adapter.`in`.mcp
+
+import com.fasterxml.jackson.databind.JsonNode
+
+/**
+ * One REST request a tool call stands for (#97 FR-2, ADR-0021): the method, the path under the API,
+ * the query parameters and the JSON body, if any.
+ */
+data class ApiCall(
+    val method: String,
+    val path: String,
+    val query: Map<String, String> = emptyMap(),
+    val body: Any? = null,
+)
+
+/** The API's answer to an [ApiCall]: its status and its JSON body, as the API wrote them. */
+data class ApiAnswer(
+    val status: Int,
+    val body: JsonNode,
+) {
+    val ok: Boolean get() = status in SUCCESS
+
+    private companion object {
+        val SUCCESS = 200..299
+    }
+}
+
+/**
+ * Who made a tool call: the credentials it came with, which every request it stands for carries
+ * again, and who the API took it to be, for the rate limit and the audit.
+ */
+data class McpCaller(
+    val authorization: String?,
+    val subject: String,
+    val kind: String,
+    val requestId: String?,
+    val remote: String?,
+) {
+    /** The rate limiter's key: the subject, or for the anonymous reader the address it came from. */
+    val limiterKey: String get() = if (kind == "anonymous") "anonymous@${remote.orEmpty()}" else "$kind:$subject"
+}
+
+/** Makes an [ApiCall] as a caller ([LoopbackGraphApi] in the application). */
+fun interface GraphApi {
+    fun call(
+        call: ApiCall,
+        caller: McpCaller,
+    ): ApiAnswer
+}

@@ -8,6 +8,7 @@ thing interactively at `/swagger-ui.html`.
 
 | Method | Path | Summary | Responses |
 | --- | --- | --- | --- |
+| `GET` | `/api/v1/agent/queries` | List the persisted GraphQL queries an agent may run, with their ids and variables | 200 |
 | `GET` | `/api/v1/connectors` | List every connector, with its state, last run and freshness | 200 |
 | `GET` | `/api/v1/connectors/{name}` | One connector, its descriptor and what the graph remembers about it | 200 |
 | `GET` | `/api/v1/connectors/{name}/health` | Whether the source system is reachable now | 200 |
@@ -76,6 +77,8 @@ thing interactively at `/swagger-ui.html`.
 | `POST` | `/api/v1/repositories/{repoId}/pipelines/{pipelineId}` | Link repository to a pipeline | 200 |
 | `POST` | `/api/v1/repositories/{repoId}/servicenow/{ciId}` | Link repository to a ServiceNow CI item | 200 |
 | `POST` | `/api/v1/repositories/{repoId}/teams/{teamId}` | Link repository to a team | 200 |
+| `GET` | `/api/v1/resolve` | Resolve an identifier in any form a system writes it to the one node it names | 200 |
+| `GET` | `/api/v1/search` | Search nodes by part of their name or key, nearest match first | 200 |
 | `GET` | `/api/v1/service-principals` | List every registration, deregistered ones with their validTo | 200 |
 | `POST` | `/api/v1/service-principals` | Register an identity provider client as a service principal owned by a team (users only) | 200 |
 | `DELETE` | `/api/v1/service-principals/{name}` | Deregister a service principal: sets its validTo and keeps the record (users only) | 200 |
@@ -83,3 +86,4 @@ thing interactively at `/swagger-ui.html`.
 | `GET` | `/api/v1/sync-runs/{id}` | One sync run in full, with its whole error and details | 200 |
 | `POST` | `/api/v1/webhooks/{name}` | Accept a signed webhook from a source system | 200 |
 | `GET` | `/api/v1/work-items/deployments` | Where a work item is live: every deployment of an artifact containing a change that implements it | 200 |
+| `POST` | `/graphql/agent` | Run a persisted GraphQL query, by its id or name, as an agent | 200 |

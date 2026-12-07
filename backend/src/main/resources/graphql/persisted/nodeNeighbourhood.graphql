@@ -1,0 +1,26 @@
+# A node and every relationship touching it, one hop out, each with the node at its other end and the
+# provenance of the edge. Optionally only one direction (in, out or both) or one edge type.
+query nodeNeighbourhood($id: ID!, $direction: String = "both", $edgeType: String, $asOf: String) {
+  node(id: $id, asOf: $asOf) {
+    __typename
+    id
+    key
+  }
+  edges(nodeId: $id, direction: $direction, edgeType: $edgeType, asOf: $asOf) {
+    type
+    direction
+    displayName
+    other {
+      __typename
+      id
+      key
+    }
+    provenance {
+      sourceSystem
+      observedAt
+      confidence
+      inferred
+      stale
+    }
+  }
+}

@@ -24,6 +24,7 @@ import graphql.parser.Parser
  * (PolicyResponseAdvice, AsOfResolver), or holds nothing labelled, or else must be refused to a caller
  * not cleared for everything.
  */
+@Suppress("TooManyFunctions") // One per kind of route the policy is asked about.
 object RouteAuthz {
     private const val NODES = "/api/v1/nodes/"
     private const val EDGES = "/api/v1/edges"
@@ -44,7 +45,17 @@ object RouteAuthz {
      * allow, whatever their clearance.
      */
     private val UNLABELLED_READS =
-        listOf("/api/v1/connectors", "/api/v1/sync-runs", "/api/v1/freshness", "/api/v1/ontology", "/api/v1/lifecycle/migrations")
+        listOf(
+            "/api/v1/connectors",
+            "/api/v1/sync-runs",
+            "/api/v1/freshness",
+            "/api/v1/ontology",
+            "/api/v1/lifecycle/migrations",
+            "/api/v1/agent/queries",
+        )
+
+    /** Reads that answer the node API's own shapes, which PolicyResponseAdvice filters (#97). */
+    private val NODE_LOOKUPS = setOf("/api/v1/resolve", "/api/v1/search")
     private const val LIFECYCLE_STATUS = "/api/v1/lifecycle"
 
     /** The actions a request to a route needs decided, one per kind of thing it does. */
@@ -57,6 +68,9 @@ object RouteAuthz {
         when (requirement) {
             is RouteRequirement.Scopes -> setOf(actionOf(method.uppercase(), path, requirement.scopes))
             RouteRequirement.ByGraphQlOperation -> graphQlActions(graphQlDocument)
+            // A persisted query is only a query. No document is no query at all, which the endpoint
+            // refuses itself, reading nothing.
+            RouteRequirement.ByPersistedQuery -> if (graphQlDocument == null) setOf(AuthzAction.QUERY) else graphQlActions(graphQlDocument)
             is RouteRequirement.Public -> emptySet()
         }
 
@@ -110,16 +124,39 @@ object RouteAuthz {
         val read = method.uppercase() in setOf("GET", "HEAD")
         return when {
             path.startsWith(NODES) -> nodeResource(path.removePrefix(NODES), read, parameter)
-            path == ServicePrincipal.API_PATH || path.startsWith("${ServicePrincipal.API_PATH}/") ->
+            under(path, ServicePrincipal.API_PATH) ->
                 AuthzResource(ResourceKind.NODE, type = ServicePrincipal.NODE_TYPE, filtered = true)
             path == EDGES -> if (read) AuthzResource(ResourceKind.ENDPOINT, filtered = true) else AuthzResource(ResourceKind.EDGE)
-            path == NEIGHBOURHOOD -> AuthzResource(ResourceKind.ENDPOINT, filtered = true)
-            path == POLICY || path.startsWith("$POLICY/") -> AuthzResource(ResourceKind.POLICY, filtered = true)
-            path == GRAPHQL -> AuthzResource(ResourceKind.ENDPOINT, filtered = graphQlFiltered(graphQlDocument))
-            read && unlabelled(path) -> AuthzResource(ResourceKind.ENDPOINT, filtered = true)
+            // Each tool call on /mcp is a request of its own, decided and filtered as that request (ADR-0021).
+            path in FILTERED_ENDPOINTS -> AuthzResource(ResourceKind.ENDPOINT, filtered = true)
+            under(path, POLICY) -> AuthzResource(ResourceKind.POLICY, filtered = true)
+            path == GRAPHQL || path == AGENT_GRAPHQL -> graphQlResource(path, graphQlDocument)
+            read && (path in NODE_LOOKUPS || unlabelled(path)) -> AuthzResource(ResourceKind.ENDPOINT, filtered = true)
             else -> AuthzResource(ResourceKind.ENDPOINT, filtered = false)
         }
     }
+
+    /**
+     * A GraphQL request, filtered when every field its document reads is. A request to the agent query
+     * API that names no persisted query is refused by the endpoint itself, reading nothing (#31).
+     */
+    private fun graphQlResource(
+        path: String,
+        document: String?,
+    ): AuthzResource =
+        AuthzResource(ResourceKind.ENDPOINT, filtered = (path == AGENT_GRAPHQL && document == null) || graphQlFiltered(document))
+
+    /**
+     * What the policy is told of where the request came in, beyond the mode and method: a request to
+     * the agent query API says so (`api: agent`), which the `agents.api` rule reads (#31).
+     */
+    fun context(path: String): Map<String, Any?> = if (path == AGENT_GRAPHQL) mapOf("api" to "agent") else emptyMap()
+
+    /** Whether [path] is [root] or anything under it. */
+    private fun under(
+        path: String,
+        root: String,
+    ): Boolean = path == root || path.startsWith("$root/")
 
     private fun nodeResource(
         rest: String,
@@ -161,4 +198,7 @@ object RouteAuthz {
         operation.selectionSet.selections.map { (it as? Field)?.name ?: "..." }
 
     private const val GRAPHQL = "/graphql"
+    private const val AGENT_GRAPHQL = "/graphql/agent"
+    private const val MCP = "/mcp"
+    private val FILTERED_ENDPOINTS = setOf(NEIGHBOURHOOD, MCP)
 }

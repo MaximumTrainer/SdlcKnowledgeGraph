@@ -21,5 +21,11 @@ object ReadsOverPost {
             // agent act on the facts it cites (#95): questions about the policy, which change nothing.
             "/api/v1/policy/explain",
             "/api/v1/policy/evaluate",
+            // The agent query API (#31): only persisted queries, and a persisted query is only a query.
+            "/graphql/agent",
+            // The MCP endpoint (#97, ADR-0021) writes nothing itself: a tool that writes is a request of
+            // its own to the node API, which meets every guard a write meets there, the read-only guard
+            // and the policy among them.
+            "/mcp",
         )
 }

@@ -84,4 +84,31 @@ class RouteAuthzTest {
         assertEquals(true, resource("POST", "/graphql", document = "{ node(id: \"Team:x\") { id } }").filtered)
         assertEquals(false, resource("POST", "/graphql", document = "{ repositories { id } }").filtered)
     }
+
+    @Test
+    fun `the agent surfaces are reads, filtered wherever what they return is`() {
+        // The MCP endpoint returns nothing of the graph itself: each tool call is a request of its own,
+        // decided and filtered as that request (#31, #97).
+        assertEquals(setOf(AuthzAction.QUERY), actions("POST", "/mcp"))
+        assertEquals(AuthzResource(ResourceKind.ENDPOINT, filtered = true), resource("POST", "/mcp"))
+        // Resolving and searching answer the node API's own shapes, which the policy filters.
+        assertEquals(true, resource("GET", "/api/v1/resolve").filtered)
+        assertEquals(true, resource("GET", "/api/v1/search").filtered)
+        assertEquals(true, resource("GET", "/api/v1/agent/queries").filtered, "holds nothing labelled")
+    }
+
+    @Test
+    fun `a persisted query is decided as the document it names, and says it came through the agent API`() {
+        assertEquals(setOf(AuthzAction.QUERY), actions("POST", "/graphql/agent", "query findNode { node(id: \"Team:x\") { id } }"))
+        // No document: the endpoint answers with a refusal of its own and reads nothing.
+        assertEquals(setOf(AuthzAction.QUERY), actions("POST", "/graphql/agent", null))
+        assertEquals(true, resource("POST", "/graphql/agent", document = "query findNode { node(id: \"Team:x\") { id } }").filtered)
+        assertEquals(
+            false,
+            resource("POST", "/graphql/agent", document = "query whoOwns { owners(nodeId: \"Team:x\") { node { id } } }").filtered,
+        )
+        assertEquals(true, resource("POST", "/graphql/agent", document = null).filtered)
+        assertEquals(mapOf("api" to "agent"), RouteAuthz.context("/graphql/agent"))
+        assertEquals(emptyMap<String, Any?>(), RouteAuthz.context("/graphql"))
+    }
 }

@@ -76,6 +76,16 @@ class ReadOnlySteps(
         response = restTemplate.exchange("/api/v1/context-pack", HttpMethod.POST, jsonEntity(payload), String::class.java)
     }
 
+    /** A persisted query (#31), addressed by its name, as the anonymous reader. */
+    @When("I POST the persisted query {string} with variables {string}")
+    fun iPostThePersistedQuery(
+        name: String,
+        variables: String,
+    ) {
+        val payload = objectMapper.writeValueAsString(mapOf("id" to name, "variables" to objectMapper.readTree(variables)))
+        response = restTemplate.exchange("/graphql/agent", HttpMethod.POST, jsonEntity(payload), String::class.java)
+    }
+
     @Then("the response status is {int}")
     fun theResponseStatusIs(expected: Int) {
         assertEquals(expected, lastResponse().statusCode.value(), "body: ${lastResponse().body}")

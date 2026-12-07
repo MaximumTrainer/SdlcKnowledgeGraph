@@ -176,6 +176,21 @@ events:
     fields:
       - { name: entrypoint, type: string }
 
+  # Agents
+  - name: agent.query
+    level: INFO
+    message: agent query answered
+    description: An agent asked the graph through the agent query API or the MCP endpoint (#31, #97), and was answered or refused. Names the surface (graphql or mcp), the persisted query or tool, its id where it has one, the principal and its kind, the outcome (ok or the refusal's kind) and how long it took; never the variables or arguments.
+    security: true
+    fields:
+      - { name: surface, type: string }
+      - { name: query, type: string }
+      - { name: persistedQueryId, type: string }
+      - { name: principal, type: string }
+      - { name: kind, type: string }
+      - { name: outcome, type: string }
+      - { name: durationMs, type: int }
+
   # Startup
   - name: auth.anonymous.readonly
     level: WARN

@@ -25,6 +25,9 @@ class ApiWorld(
 
     fun get(path: String): ResponseEntity<String> = restTemplate.getForEntity(path, String::class.java).also { response = it }
 
+    /** A GET that leaves the last response as it was: for a step that looks something up on the way. */
+    fun peek(path: String): ResponseEntity<String> = restTemplate.getForEntity(path, String::class.java)
+
     /**
      * A GET whose [uriVariables] are expanded into [pathTemplate] and encoded as the component they
      * land in, for values - like a Deployment key - holding characters a URI would otherwise read as

@@ -1,0 +1,12 @@
+# The deployments of a repository's artifacts, with where they went, when, by whom and how they ended.
+# repoKey is the repository's key, host/org/name.
+query recentDeployments($repoKey: ID!) {
+  deploymentsForRepo(repoId: $repoKey) {
+    id
+    artifactId
+    environmentId
+    deployedAt
+    deployedBy
+    status
+  }
+}

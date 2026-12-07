@@ -1,0 +1,158 @@
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+/**
+ * The MCP tool manifest (#97 FR-1, FR-2): the tools an agent sees, generated from the registry so a
+ * new type, property, enum value, edge or template reaches every agent without anyone writing a tool.
+ */
+class McpToolManifestTest {
+    private val ontology =
+        GenOntology(
+            version = "1.2.3",
+            nodeTypes =
+                listOf(
+                    GenNodeType(
+                        name = "Service",
+                        description = "A running logical component.",
+                        identity = listOf("name"),
+                        properties =
+                            listOf(
+                                GenProperty("name", "string", required = true, description = "The service's name"),
+                                GenProperty(
+                                    "tier",
+                                    "string",
+                                    required = false,
+                                    description = "Criticality tier",
+                                    enum = listOf("gold", "silver"),
+                                    examples = listOf("gold"),
+                                ),
+                                GenProperty("replicas", "int", required = false, description = "How many run"),
+                                GenProperty("load", "float", required = false, description = "Share of traffic"),
+                                GenProperty("public", "boolean", required = false, description = "Reachable from outside"),
+                                GenProperty("since", "instant", required = false, description = "When it started"),
+                                GenProperty("tags", "string[]", required = true, description = "Labels it carries"),
+                                GenProperty(
+                                    "legacyId",
+                                    "string",
+                                    required = false,
+                                    description = "An id from before",
+                                    deprecated = GenDeprecation("1.1.0", "name"),
+                                ),
+                            ),
+                    ),
+                    GenNodeType(
+                        name = "SyncRun",
+                        description = "A connector run.",
+                        identity = listOf("id"),
+                        properties = listOf(GenProperty("id", "string", required = true, description = "The run's id")),
+                        meta = true,
+                    ),
+                ),
+            edgeTypes =
+                listOf(
+                    GenEdgeType("DEPENDS_ON", "A depends on B.", listOf("Service"), listOf("Service"), "DEPENDED_ON_BY", emptyList()),
+                ),
+            sources = listOf(GenSource("manual", "Stated by hand"), GenSource("github", null)),
+            templates =
+                listOf(
+                    GenTemplate("change-impact", "What a change reaches", listOf("Service"), true, listOf(GenTemplateStep("DEPENDED_ON_BY"))),
+                ),
+        )
+
+    private val mapper = ObjectMapper()
+    private val manifest: JsonNode = mapper.readTree(McpToolManifest.json(ontology))
+
+    private fun tool(name: String): JsonNode = manifest.path("tools").first { it.path("name").asText() == name }
+
+    private fun names(): List<String> = manifest.path("tools").map { it.path("name").asText() }
+
+    @Test
+    fun `the manifest names the registry version it was generated from`() {
+        assertEquals("1.2.3", manifest.path("ontologyVersion").asText())
+    }
+
+    @Test
+    fun `the read tools come first, then one upsert per type a person may write`() {
+        assertEquals(
+            listOf(
+                "describe_ontology",
+                "find_node",
+                "resolve_node",
+                "get_node",
+                "list_edges",
+                "traverse",
+                "blast_radius",
+                "who_owns",
+                "why_deploy_failed",
+                "context_pack",
+                "evaluate_policy",
+                "upsert_Service",
+            ),
+            names(),
+        )
+        assertFalse("upsert_SyncRun" in names(), "a meta type is the application's own record")
+    }
+
+    @Test
+    fun `an upsert tool's schema is the registry's properties, types, enums and required flags`() {
+        val upsert = tool("upsert_Service")
+        assertEquals("Service", upsert.path("nodeType").asText())
+        assertTrue(upsert.path("description").asText().startsWith("A running logical component."))
+        val props = upsert.path("inputSchema").path("properties").path("props")
+        assertEquals(listOf("name", "tags"), props.path("required").map { it.asText() })
+        assertEquals(false, props.path("additionalProperties").asBoolean(true))
+        val properties = props.path("properties")
+        assertEquals("string", properties.path("name").path("type").asText())
+        assertEquals("The service's name", properties.path("name").path("description").asText())
+        assertEquals(listOf("gold", "silver"), properties.path("tier").path("enum").map { it.asText() })
+        assertEquals(listOf("gold"), properties.path("tier").path("examples").map { it.asText() })
+        assertEquals("integer", properties.path("replicas").path("type").asText())
+        assertEquals("number", properties.path("load").path("type").asText())
+        assertEquals("boolean", properties.path("public").path("type").asText())
+        assertEquals("date-time", properties.path("since").path("format").asText())
+        assertEquals("array", properties.path("tags").path("type").asText())
+        assertEquals("string", properties.path("tags").path("items").path("type").asText())
+        assertEquals(true, properties.path("legacyId").path("deprecated").asBoolean())
+        assertEquals(listOf("props"), upsert.path("inputSchema").path("required").map { it.asText() })
+        assertEquals(
+            listOf("manual", "github"),
+            upsert.path("inputSchema").path("properties").path("sourceSystem").path("enum").map { it.asText() },
+        )
+        assertEquals(false, upsert.path("annotations").path("readOnlyHint").asBoolean(true))
+        assertEquals(false, upsert.path("annotations").path("destructiveHint").asBoolean(true))
+    }
+
+    @Test
+    fun `the read tools take the registry's types, edges and templates as their enums`() {
+        assertEquals(listOf("Service", "SyncRun"), tool("get_node").path("inputSchema").path("properties").path("type").path("enum").map { it.asText() })
+        assertEquals(
+            listOf("DEPENDS_ON"),
+            tool("traverse").path("inputSchema").path("properties").path("edgeTypes").path("items").path("enum").map { it.asText() },
+        )
+        assertEquals(listOf("DEPENDS_ON"), tool("list_edges").path("inputSchema").path("properties").path("edgeType").path("enum").map { it.asText() })
+        assertEquals(listOf("change-impact"), tool("context_pack").path("inputSchema").path("properties").path("template").path("enum").map { it.asText() })
+        assertEquals(listOf("nodeId"), tool("blast_radius").path("inputSchema").path("required").map { it.asText() })
+        manifest.path("tools").filterNot { it.path("name").asText().startsWith("upsert_") }.forEach {
+            assertEquals(true, it.path("annotations").path("readOnlyHint").asBoolean(), it.path("name").asText())
+        }
+    }
+
+    @Test
+    fun `every tool says what it is for`() {
+        manifest.path("tools").forEach {
+            assertTrue(it.path("description").asText().length >= 20, it.path("name").asText())
+            assertTrue(it.path("title").asText().isNotBlank(), it.path("name").asText())
+            assertEquals("object", it.path("inputSchema").path("type").asText())
+        }
+    }
+
+    @Test
+    fun `generating twice gives the same bytes`() {
+        assertEquals(McpToolManifest.json(ontology), McpToolManifest.json(ontology))
+        assertTrue(McpToolManifest.json(ontology).endsWith("}\n"))
+    }
+}

@@ -1,6 +1,7 @@
 package com.repodatagraph.adapter.`in`.security
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.repodatagraph.adapter.`in`.graphql.agent.PersistedQueries
 import com.repodatagraph.adapter.out.policy.WasmPolicyDecisionPoint
 import com.repodatagraph.config.AuthMode
 import com.repodatagraph.config.AuthProperties
@@ -79,6 +80,7 @@ class SecurityConfig(
     private val policy: ObjectProvider<PolicyDecisionPoint>,
     private val owners: ObjectProvider<ResourceOwners>,
     private val meters: ObjectProvider<MeterRegistry>,
+    private val persistedQueries: ObjectProvider<PersistedQueries>,
 ) {
     /**
      * The policy gate (#30, #95). Where the application has no policy bean - a test slice that builds
@@ -92,6 +94,7 @@ class SecurityConfig(
             owners = owners.getIfAvailable(),
             metrics = meters.getIfAvailable()?.let(::PolicyMetrics),
             mode = auth.mode,
+            persistedQueries = persistedQueries.getIfAvailable(),
         )
 
     // The spread copies a handful of patterns once, when the chain is built.

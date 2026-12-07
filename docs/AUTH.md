@@ -150,6 +150,8 @@ AUTH_ISSUER_URI= OIDC_AUTHORITY= SDLC_READ_ONLY=true docker compose up -d --buil
 | A GraphQL query or subscription | `graph:read` |
 | A GraphQL mutation | `graph:write` |
 | A GraphQL document holding a query and a mutation | both |
+| `POST /graphql/agent`, a persisted query on the agent query API ([AGENTS.md](AGENTS.md)) | `graph:read`, and a subject that is not a person ([GOVERNANCE.md](GOVERNANCE.md#agents)) |
+| `POST /mcp`, the MCP server ([AGENTS.md](AGENTS.md)) | `graph:read`; each tool call then needs what its REST request needs |
 | A node or edge write whose `provenance.sourceSystem` is not `manual` | `graph:write` and `graph:write:<source>` ([Source scopes](#source-scopes)) |
 | `POST` under `/api/v1/lifecycle`: applying ontology migrations, running the archive ([#33](../../issues/33)) | `graph:write` and `graph:admin` |
 | `POST /api/v1/nodes/{type}/{key}/merge`, merging one node into another ([#98](../../issues/98)) | `graph:write` and `graph:admin` |
@@ -200,9 +202,12 @@ needs `graph:read`, not `graph:write`. Such routes are listed once, by exact pat
 [`ReadsOverPost`](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/blob/main/backend/src/main/kotlin/com/repodatagraph/config/ReadsOverPost.kt),
 which the scope policy, the read-only guard and the anonymous read-only mode all read, so the three
 cannot disagree about what a POST may do. They are `POST /api/v1/impact`,
-`POST /api/v1/context-pack`, and the policy's `POST /api/v1/policy/explain` and
-`POST /api/v1/policy/evaluate` ([GOVERNANCE.md](GOVERNANCE.md#asking-the-policy)). A route belongs
-there only if its handler writes nothing at all.
+`POST /api/v1/context-pack`, the policy's `POST /api/v1/policy/explain` and
+`POST /api/v1/policy/evaluate` ([GOVERNANCE.md](GOVERNANCE.md#asking-the-policy)), and the agent
+surfaces `POST /graphql/agent` and `POST /mcp` ([AGENTS.md](AGENTS.md)). A route belongs there only
+if its handler writes nothing at all. `/mcp` writes nothing itself: a write tool is a second request,
+to the node API, made with the caller's own token, which the scopes and the read-only guard decide
+as they decide any write.
 
 A path outside every family - an actuator endpoint other than the public ones, the GraphiQL page -
 still needs a valid token, as it did before scopes, but no particular scope.
@@ -327,6 +332,11 @@ deregistered, every request its token makes under `/api` and `/graphql` is answe
 
 and the `principal.refused` security event is logged. 403 rather than 401, because the token is good
 and signing in again would get the same one: what is missing is a person's decision.
+
+An AI agent is registered the same way, with `"kind": "agent"`, before it calls the MCP server or
+the agent query API ([AGENTS.md](AGENTS.md#connecting-to-an-instance-that-signs-people-in)). An
+unregistered agent's MCP tool calls answer `forbidden: {"error":"unregistered service principal",...}`,
+because each is the REST request it stands for, made with the agent's own token.
 
 ### Which tokens are a service's
 
