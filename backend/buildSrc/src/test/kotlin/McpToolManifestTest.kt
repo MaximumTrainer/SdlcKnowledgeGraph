@@ -90,6 +90,7 @@ class McpToolManifestTest {
                 "why_deploy_failed",
                 "context_pack",
                 "evaluate_policy",
+                "watch_changes",
                 "upsert_Service",
             ),
             names(),
@@ -152,6 +153,19 @@ class McpToolManifestTest {
         assertEquals(listOf("maxTokens", "maxBytes", "maxNodes"), properties.path("budget").path("properties").fieldNames().asSequence().toList())
         assertEquals(listOf("markdown", "jsonld", "json"), properties.path("format").path("enum").map { it.asText() })
         assertEquals(listOf("identity", "summary", "all"), properties.path("include").path("properties").path("properties").path("enum").map { it.asText() })
+    }
+
+    @Test
+    fun `watch_changes takes an optional cursor, types the registry declares, a key prefix and a limit (#76)`() {
+        val schema = tool("watch_changes").path("inputSchema")
+        val properties = schema.path("properties")
+        assertTrue(schema.path("required").isMissingNode, "every argument is optional: no cursor is the latest page")
+        assertEquals(listOf("cursor", "types", "keyPrefix", "limit"), properties.fieldNames().asSequence().toList())
+        assertEquals("integer", properties.path("cursor").path("type").asText())
+        assertEquals(0, properties.path("cursor").path("minimum").asInt())
+        assertEquals(listOf("Service", "SyncRun"), properties.path("types").path("items").path("enum").map { it.asText() })
+        assertEquals(1000, properties.path("limit").path("maximum").asInt())
+        assertEquals(true, tool("watch_changes").path("annotations").path("readOnlyHint").asBoolean())
     }
 
     @Test
