@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import RelationshipPanel from '@/components/RelationshipPanel.vue'
 import NodeHistory from '@/components/NodeHistory.vue'
+import AgentActivityTab from '@/components/AgentActivityTab.vue'
 import { nodeApi, type GraphNode } from '@/services/api'
 import { parseGitRemote } from '@/lib/gitRemote'
 import { useCanWrite } from '@/auth/canWrite'
@@ -128,6 +129,7 @@ const remove = async (cascade: boolean) => {
 
       <RelationshipPanel :type="node.type" :node-key="node.key" />
       <NodeHistory :node-id="`${node.type}:${node.key}`" />
+      <AgentActivityTab :node-id="`${node.type}:${node.key}`" />
 
       <h2>
         Provenance

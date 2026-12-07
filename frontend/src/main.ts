@@ -10,6 +10,7 @@ import LifecycleView from './views/LifecycleView.vue'
 import PolicyView from './views/PolicyView.vue'
 import CandidateLinksView from './views/CandidateLinksView.vue'
 import ProposalsView from './views/ProposalsView.vue'
+import AgentsAdminView from './views/AgentsAdminView.vue'
 import NotFound from './views/NotFound.vue'
 import AuthCallback from './views/AuthCallback.vue'
 import { apiClient } from './services/api'
@@ -65,6 +66,7 @@ const router = createRouter({
     // The data lifecycle's administration (#33): migrations, the archive, each connector's rules.
     { path: '/admin/lifecycle', component: LifecycleView },
     { path: '/admin/policy', component: PolicyView },
+    { path: '/admin/agents', component: AgentsAdminView },
     { path: CALLBACK_PATH, component: AuthCallback },
     { path: '/repositories', redirect: '/nodes/Repository' },
     { path: '/repositories/new', redirect: '/nodes/Repository/new' },
