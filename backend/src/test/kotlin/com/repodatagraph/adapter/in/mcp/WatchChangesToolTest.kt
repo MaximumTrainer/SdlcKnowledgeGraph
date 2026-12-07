@@ -1,6 +1,9 @@
 package com.repodatagraph.adapter.`in`.mcp
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.repodatagraph.domain.model.ChangeFilters
+import com.repodatagraph.domain.model.ChangeOp
+import com.repodatagraph.domain.model.EnvironmentTier
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -45,6 +48,56 @@ class WatchChangesToolTest {
             ),
             sent,
         )
+    }
+
+    @Test
+    fun `an agent waiting for a work item to go live narrows the page by event kind and tier (#89)`() {
+        calls.call(
+            "watch_changes",
+            mapOf("ops" to listOf("work_item.live", "work_item.regressed"), "environmentTiers" to listOf("production")),
+            caller,
+        )
+
+        assertEquals(
+            listOf(
+                ApiCall(
+                    "GET",
+                    "/api/v1/changes",
+                    mapOf("ops" to "work_item.live,work_item.regressed", "environmentTiers" to "production"),
+                ),
+            ),
+            sent,
+        )
+    }
+
+    @Test
+    fun `the manifest offers exactly the event kinds and tiers the feed knows, so neither drifts (#89)`() {
+        val manifest = mapper.readTree(javaClass.getResource("/mcp/tools.json"))
+        val properties =
+            manifest
+                .path("tools")
+                .first { it.path("name").asText() == "watch_changes" }
+                .path("inputSchema")
+                .path("properties")
+
+        val ops =
+            properties
+                .path("ops")
+                .path("items")
+                .path("enum")
+                .map { it.asText() }
+                .toSet()
+        val tiers =
+            properties
+                .path("environmentTiers")
+                .path("items")
+                .path("enum")
+                .map { it.asText() }
+                .toSet()
+
+        assertEquals(ops.filter { ChangeFilters.isKnownOp(it) }.toSet(), ops)
+        assertTrue(ChangeOp.entries.all { it.wireName in ops }, ops.toString())
+        assertEquals(EnvironmentTier.entries.map { it.wire }.toSet(), tiers)
     }
 
     @Test

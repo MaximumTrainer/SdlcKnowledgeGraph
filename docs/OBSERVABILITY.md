@@ -122,6 +122,7 @@ both halves of that.
 | `sdlc_changefeed_lag_seconds` | | How long the oldest event any live webhook subscription has yet to receive has waited; 0 when every one has caught up. No subscription label, so its cardinality is fixed: `GET /api/v1/subscriptions/{id}/deliveries` says which. |
 | `sdlc_changefeed_deliveries_total` | `outcome` | Webhook batches posted, `delivered` (a 2xx) or `failed` (anything else, or no answer). |
 | `sdlc_changefeed_deadletters_total` | | Subscriptions given up on: failed too often in a row, or fallen behind the log. Each is also logged as `changefeed.subscription.deadlettered`. |
+| `sdlc_changefeed_derived_total` | `op` | Work item lifecycle events derived from the log and appended to it ([ADR-0024](adr/0024-derived-lifecycle-events-are-published-by-the-graph.md)), by kind: `work_item.live`, `work_item.regressed`, `deployment.failed` or `deployment.lineage_unknown`. A round that appended nothing new, such as a replayed deployment, counts nothing. A derivation that cannot finish is logged as `changefeed.dispatch.failed` with task `derive`; one that fell behind the archive's trim as `changefeed.derivation.skipped`. |
 
 `type` is always a type the ontology declares, because an undeclared one is refused before anything
 is counted, so the label's cardinality is the size of the ontology. A refusal the store is designed

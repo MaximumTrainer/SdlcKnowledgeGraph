@@ -302,6 +302,12 @@ object LogEvents {
     ) =
         EventLog.emit("changefeed.trimmed", Level.INFO, "change log trimmed", mapOf("removed" to removed, "before" to before))
 
+    /** Deriving the work item lifecycle events (#89) had fallen so far behind that the archive trimmed events it had yet to read. It resumes at the oldest event the log keeps; deployments only the skipped events touched have no derived events. */
+    fun changefeedDerivationSkipped(
+        skipped: Int,
+    ) =
+        EventLog.emit("changefeed.derivation.skipped", Level.WARN, "lifecycle derivation skipped trimmed events", mapOf("skipped" to skipped))
+
     /** The link engine will resolve every cloud resource on a schedule, as a FULL run of link-engine. */
     fun linksScheduled(
         cron: String,

@@ -102,5 +102,6 @@ changefeed:
   backoff: [PT0.2S]
   dispatch-interval: PT0.2S
   poll-interval: PT0.2S
+  derive-interval: PT0.2S
   heartbeat: PT1S
   max-lag: 5

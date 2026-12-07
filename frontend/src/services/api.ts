@@ -235,6 +235,24 @@ export interface DeploymentWorkItems {
   workItems: (LineageWorkItem & { changes: string[] })[]
 }
 
+/** A work item's state in one environment (#89): what the lifecycle events reaching it would leave. */
+export type WorkItemState = 'live' | 'regressed' | 'never_deployed' | 'unknown'
+
+/**
+ * A work item's state in each environment (#89, FR5), most critical environment first, with the
+ * deployment that decided it and the shas of the changes carrying it there.
+ */
+export interface WorkItemStatus {
+  workItem: LineageWorkItem
+  environments: {
+    environment: LineageEnvironment
+    state: WorkItemState
+    deploymentId?: string
+    deployedAt?: string
+    changes: string[]
+  }[]
+}
+
 /**
  * Change lineage (#85). A work item's URI and a deployment's key hold `//`, `/` and `#`, so both
  * travel as query parameters.
@@ -243,7 +261,9 @@ export const lineageApi = {
   deploymentsOfWorkItem: (uri: string): Promise<WorkItemDeployments> =>
     client.get('/work-items/deployments', { params: { uri } }).then(r => r.data),
   workItemsOfDeployment: (deploymentId: string): Promise<DeploymentWorkItems> =>
-    client.get('/deployments/work-items', { params: { deploymentId } }).then(r => r.data)
+    client.get('/deployments/work-items', { params: { deploymentId } }).then(r => r.data),
+  workItemStatus: (uri: string): Promise<WorkItemStatus> =>
+    client.get('/work-items/status', { params: { uri } }).then(r => r.data)
 }
 
 /** Which way a neighbourhood walk follows edges from each node: along them, against them, or both. */

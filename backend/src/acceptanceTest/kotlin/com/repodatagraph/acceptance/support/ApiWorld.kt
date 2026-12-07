@@ -59,6 +59,16 @@ class ApiWorld(
         body: Any?,
     ): ResponseEntity<String> = exchange(HttpMethod.PUT, path, body)
 
+    /** A PUT whose path's variables are expanded and encoded, so a key holding `#` reaches the API whole. */
+    fun putExpanding(
+        pathTemplate: String,
+        body: Any,
+        vararg uriVariables: Any,
+    ): ResponseEntity<String> =
+        restTemplate
+            .exchange(pathTemplate, HttpMethod.PUT, HttpEntity(body), String::class.java, *uriVariables)
+            .also { response = it }
+
     fun delete(path: String): ResponseEntity<String> = exchange(HttpMethod.DELETE, path, null)
 
     /**

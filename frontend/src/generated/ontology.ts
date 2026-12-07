@@ -1,7 +1,7 @@
 // GENERATED FROM ontology/v1 - DO NOT EDIT
 // Run ./gradlew generateOntology after changing the registry.
 
-export const ONTOLOGY_VERSION = '1.11.0'
+export const ONTOLOGY_VERSION = '1.12.0'
 
 export interface Provenance {
   sourceSystem: string
@@ -980,6 +980,10 @@ export interface ServicePrincipal {
 
 export type ChangeEventSubjectKind = 'user' | 'service' | 'agent' | 'system'
 
+export type ChangeEventEnvironmentTier = 'production' | 'pre_production' | 'development' | 'other'
+
+export type ChangeEventLineage = 'known' | 'unknown'
+
 /** One change to the graph, in the order the changes were committed. */
 export interface ChangeEvent {
   id: string
@@ -1048,6 +1052,66 @@ export interface ChangeEvent {
    * @example "0b9f4d1e-6c1a-4b8e-9f2a-3c5d7e9f1a2b"
    */
   syncRunId?: string
+  /**
+   * A derived event's id: the hex sha256 of its kind, work item URI, change sha and deployment id, so the feed keeps one
+   * @example "4f9e8a0c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b"
+   */
+  eventId?: string
+  /**
+   * The URI of the work item a work_item event is about
+   * @example "chorus://task/01JABC"
+   */
+  workItemUri?: string
+  /**
+   * The sha of the change that carried the work item in or out
+   * @example "a1b2c3"
+   */
+  changeSha?: string
+  /**
+   * The id of the deployment that caused a derived event
+   * @example "Deployment:acme/payments:1.4.0#production#1789297200"
+   */
+  deploymentId?: string
+  /**
+   * The key of the environment the deployment was to
+   * @example "production"
+   */
+  environmentKey?: string
+  /**
+   * That environment's tier, other where it has none
+   * @example "production"
+   */
+  environmentTier?: ChangeEventEnvironmentTier
+  /**
+   * How the deployment that caused a derived event ended
+   * @example "SUCCESS"
+   */
+  status?: string
+  /**
+   * When the deployment that caused a derived event happened
+   * @example "2026-09-13T11:00:00Z"
+   */
+  deployedAt?: string
+  /**
+   * For deployment.failed, the URIs of the work items the deployment would have made live
+   * @example ["chorus://task/01JABC"]
+   */
+  workItems?: string[]
+  /**
+   * Whether the deployment's artifact says which changes it contains
+   * @example "known"
+   */
+  lineage?: ChangeEventLineage
+  /**
+   * The deployment's identifier in the system that reported it, such as its run URL
+   * @example "https://github.com/acme/payments/actions/runs/7"
+   */
+  sourceId?: string
+  /**
+   * The sequence of the last write of the deployment that derivation had read when it derived the event
+   * @example 41
+   */
+  causedBy?: number
 }
 
 /** A webhook the change feed is delivered to, filtered and signed, from a cursor. */
@@ -1123,6 +1187,16 @@ export interface Subscription {
    * @example 1
    */
   depth?: number
+  /**
+   * The kinds of event it follows; family.* follows a family
+   * @example ["work_item.live"]
+   */
+  ops?: string[]
+  /**
+   * The environment tiers whose derived events it follows
+   * @example ["production"]
+   */
+  environmentTiers?: string[]
 }
 
 export type NodeType =

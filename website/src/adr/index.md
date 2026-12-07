@@ -31,3 +31,4 @@ record, not an edit to the old one.
 | [0021](./0021-mcp-server-and-persisted-queries-in-the-api) | The MCP server and the agent query API live in the API, and ask it over loopback | Accepted |
 | [0022](./0022-context-packs-are-rendered-to-a-budget-by-rules) | Context packs are cut to a budget and written by rules, on the #96 endpoint | Accepted |
 | [0023](./0023-the-change-feed-is-logged-in-the-write-transaction) | The change feed is a log written in the write's own transaction | Accepted |
+| [0024](./0024-derived-lifecycle-events-are-published-by-the-graph) | Derived lifecycle events are published by the graph, not recomputed by consumers | Accepted |

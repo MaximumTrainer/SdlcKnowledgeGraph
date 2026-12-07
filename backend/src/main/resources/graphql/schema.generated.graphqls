@@ -719,6 +719,20 @@ enum ChangeEventSubjectKind {
   system
 }
 
+"""The values ChangeEvent.environmentTier may take."""
+enum ChangeEventEnvironmentTier {
+  production
+  pre_production
+  development
+  other
+}
+
+"""The values ChangeEvent.lineage may take."""
+enum ChangeEventLineage {
+  known
+  unknown
+}
+
 """One change to the graph, in the order the changes were committed."""
 type ChangeEventNode implements GraphNode {
   id: ID!
@@ -749,6 +763,30 @@ type ChangeEventNode implements GraphNode {
   sourceSystem: String
   """The sync run that made the change, where one did"""
   syncRunId: String
+  """A derived event's id: the hex sha256 of its kind, work item URI, change sha and deployment id, so the feed keeps one"""
+  eventId: String
+  """The URI of the work item a work_item event is about"""
+  workItemUri: String
+  """The sha of the change that carried the work item in or out"""
+  changeSha: String
+  """The id of the deployment that caused a derived event"""
+  deploymentId: String
+  """The key of the environment the deployment was to"""
+  environmentKey: String
+  """That environment's tier, other where it has none. One of ChangeEventEnvironmentTier."""
+  environmentTier: String
+  """How the deployment that caused a derived event ended"""
+  status: String
+  """When the deployment that caused a derived event happened"""
+  deployedAt: String
+  """For deployment.failed, the URIs of the work items the deployment would have made live"""
+  workItems: [String!]
+  """Whether the deployment's artifact says which changes it contains. One of ChangeEventLineage."""
+  lineage: String
+  """The deployment's identifier in the system that reported it, such as its run URL"""
+  sourceId: String
+  """The sequence of the last write of the deployment that derivation had read when it derived the event"""
+  causedBy: Int
   provenance: Provenance!
 }
 
@@ -784,6 +822,10 @@ type SubscriptionNode implements GraphNode {
   nodeId: String
   """How many hops out from nodeId it follows, 1 or 2"""
   depth: Int
+  """The kinds of event it follows; family.* follows a family"""
+  ops: [String!]
+  """The environment tiers whose derived events it follows"""
+  environmentTiers: [String!]
   provenance: Provenance!
 }
 

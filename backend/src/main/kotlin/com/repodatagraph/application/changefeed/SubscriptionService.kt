@@ -2,6 +2,7 @@ package com.repodatagraph.application.changefeed
 
 import com.repodatagraph.domain.exception.InvalidSubscriptionException
 import com.repodatagraph.domain.exception.SubscriptionNotFoundException
+import com.repodatagraph.domain.model.ChangeFilters
 import com.repodatagraph.domain.model.CreatedSubscription
 import com.repodatagraph.domain.model.DeliveryAttempt
 import com.repodatagraph.domain.model.NodeKey
@@ -128,6 +129,8 @@ class SubscriptionService(
             }
             if (filters.depth != null && filters.nodeId == null) add("depth needs a nodeId")
             if (filters.depth != null && filters.depth !in 1..MAX_DEPTH) add("depth must be 1 or 2")
+            filters.ops.filterNot(ChangeFilters::isKnownOp).forEach { add("unknown event kind $it") }
+            filters.environmentTiers.filterNot(ChangeFilters::isKnownTier).forEach { add("unknown environment tier $it") }
         }
     }
 

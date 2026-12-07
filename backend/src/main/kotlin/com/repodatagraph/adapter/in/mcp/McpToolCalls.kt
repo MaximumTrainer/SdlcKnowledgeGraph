@@ -279,7 +279,15 @@ class McpToolCalls(
                 WATCH_CHANGES to
                     Read(
                         emptyList(),
-                        get("/api/v1/changes", "cursor" to "cursor", "types" to "types", "keyPrefix" to "keyPrefix", "limit" to "limit"),
+                        get(
+                            "/api/v1/changes",
+                            "cursor" to "cursor",
+                            "types" to "types",
+                            "ops" to "ops",
+                            "environmentTiers" to "environmentTiers",
+                            "keyPrefix" to "keyPrefix",
+                            "limit" to "limit",
+                        ),
                     ),
             )
 

@@ -64,6 +64,11 @@ class Neo4jSchemaInitializer(
         neo4jClient
             .query("CREATE INDEX changeevent_occurred IF NOT EXISTS FOR (n:${ChangeLogCypher.LABEL}) ON (n.occurredAt)")
             .run()
+        // A derived event (#89) is logged once: its id is looked up before every append.
+        neo4jClient
+            .query(
+                "CREATE INDEX changeevent_event_id IF NOT EXISTS FOR (n:${ChangeLogCypher.LABEL}) ON (n.${Neo4jDerivedEventLog.EVENT_ID})",
+            ).run()
 
         LogEvents.ontologyConstraintsEnsured(registry.allNodeTypes().size)
     }

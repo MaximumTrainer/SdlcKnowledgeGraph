@@ -4,6 +4,7 @@ import com.repodatagraph.domain.model.ChangeEvent
 import com.repodatagraph.domain.model.ChangeLogHead
 import com.repodatagraph.domain.model.ChangeOp
 import com.repodatagraph.domain.model.ChangedEdge
+import com.repodatagraph.domain.model.DerivedFacts
 import com.repodatagraph.domain.port.out.ChangeLog
 import org.springframework.data.neo4j.core.Neo4jClient
 import org.springframework.stereotype.Repository
@@ -120,6 +121,26 @@ class Neo4jChangeLog(
             subjectKind = e["subjectKind"]?.toString() ?: SYSTEM,
             sourceSystem = e["sourceSystem"]?.toString(),
             syncRunId = e["syncRunId"]?.toString(),
+            derived = derived(e),
+        )
+    }
+
+    /** A derived event's facts (#89), which only a derived event has; null for any other. */
+    private fun derived(e: Map<String, Any?>): DerivedFacts? {
+        val eventId = e[Neo4jDerivedEventLog.EVENT_ID]?.toString() ?: return null
+        return DerivedFacts(
+            eventId = eventId,
+            deploymentId = e["deploymentId"]?.toString().orEmpty(),
+            environmentKey = e["environmentKey"]?.toString().orEmpty(),
+            environmentTier = e["environmentTier"]?.toString().orEmpty(),
+            status = e["status"]?.toString().orEmpty(),
+            deployedAt = ProvenanceMapper.instant(e["deployedAt"]),
+            workItemUri = e["workItemUri"]?.toString(),
+            changeSha = e["changeSha"]?.toString(),
+            workItems = (e["workItems"] as? List<*>).orEmpty().map { it.toString() },
+            lineage = e["lineage"]?.toString().orEmpty(),
+            sourceId = e["sourceId"]?.toString(),
+            causedBy = (e["causedBy"] as? Number)?.toLong(),
         )
     }
 

@@ -7,6 +7,7 @@ import com.repodatagraph.domain.model.ChangeLogHead
 import com.repodatagraph.domain.model.ChangeOp
 import com.repodatagraph.domain.model.ChangeQuery
 import com.repodatagraph.domain.model.ChangedEdge
+import com.repodatagraph.domain.model.DerivedFacts
 import com.repodatagraph.domain.policy.AgentActionDecision
 import com.repodatagraph.domain.policy.AgentFact
 import com.repodatagraph.domain.policy.AuthzRequest
@@ -261,5 +262,73 @@ class ChangeFeedServiceTest {
         assertEquals(2, service(log).resume(ChangeQuery(cursor = 2)))
         assertEquals(5, service(log).resume(ChangeQuery()))
         assertEquals(2, service(log).resume(ChangeQuery(since = at.plusSeconds(3))))
+    }
+
+    private fun derived(
+        sequence: Long,
+        op: ChangeOp,
+        workItems: List<String> = emptyList(),
+    ): ChangeEvent {
+        val aboutDeployment = op == ChangeOp.DEPLOYMENT_FAILED
+        return ChangeEvent(
+            sequence,
+            at,
+            op,
+            if (aboutDeployment) "Deployment" else "ExternalWorkItem",
+            if (aboutDeployment) "d1" else "chorus://task/01JABC",
+            subjectId = "system",
+            subjectKind = "system",
+            derived =
+                DerivedFacts(
+                    eventId = "id-$sequence",
+                    deploymentId = "Deployment:d1",
+                    environmentKey = "production",
+                    environmentTier = "production",
+                    status = if (aboutDeployment) "FAILED" else "SUCCESS",
+                    deployedAt = at,
+                    workItemUri = if (aboutDeployment) null else "chorus://task/01JABC",
+                    changeSha = if (aboutDeployment) null else "a1b2c3",
+                    workItems = workItems,
+                    lineage = "known",
+                ),
+        )
+    }
+
+    /** A policy hiding the nodes with [hiddenIds]. */
+    private class HidingIds(
+        val hiddenIds: Set<String>,
+    ) : PolicyDecisionPoint by Policy() {
+        override fun filter(request: FilterRequest): FilterResult {
+            val (denied, allowed) = request.items.partition { it.id in hiddenIds }
+            return FilterResult(allowed.associate { it.id to emptyList() }, denied.map { it.id })
+        }
+    }
+
+    @Test
+    fun `a work item's event is shown only to a reader who may see both the work item and the deployment (#89)`() {
+        val log = ListLog(mutableListOf(derived(1, ChangeOp.WORK_ITEM_LIVE)))
+
+        val hiddenDeployment = service(log, HidingIds(setOf("Deployment:d1"))).page(copilot, ChangeQuery(cursor = 0))
+        val shown = service(log, HidingIds(emptySet())).page(copilot, ChangeQuery(cursor = 0))
+
+        assertEquals(emptyList<ChangeEvent>(), hiddenDeployment.items)
+        assertEquals(1, hiddenDeployment.truncatedByPolicy)
+        assertEquals(1, shown.items.size)
+    }
+
+    @Test
+    fun `a failed deployment names only the work items the reader may see (#89)`() {
+        val failed = derived(1, ChangeOp.DEPLOYMENT_FAILED, workItems = listOf("chorus://task/A", "chorus://task/B"))
+        val log = ListLog(mutableListOf(failed))
+
+        val page = service(log, HidingIds(setOf("ExternalWorkItem:chorus://task/B"))).page(copilot, ChangeQuery(cursor = 0))
+
+        assertEquals(
+            listOf("chorus://task/A"),
+            page.items
+                .single()
+                .derived
+                ?.workItems,
+        )
     }
 }

@@ -182,12 +182,32 @@
       "ChangeEvent" : {
         "description" : "One change to the graph: what changed and how, never the values",
         "properties" : {
+          "causedBy" : {
+            "description" : "The sequence of the last write of the deployment that derivation had read when it derived the event",
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          },
+          "changeSha" : {
+            "description" : "The change that carried the work item in or out",
+            "example" : "a1b2c3",
+            "type" : [ "string", "null" ]
+          },
           "changedProperties" : {
             "description" : "The names of the properties that changed; never their values",
             "items" : {
               "type" : "string"
             },
             "type" : "array"
+          },
+          "deployedAt" : {
+            "description" : "When the deployment happened",
+            "example" : "2026-12-01T09:00:00Z",
+            "type" : [ "string", "null" ]
+          },
+          "deploymentId" : {
+            "description" : "The deployment that caused a derived event",
+            "example" : "Deployment:acme/payments:1.4.0#production#1789297200",
+            "type" : [ "string", "null" ]
           },
           "edge" : {
             "oneOf" : [ {
@@ -196,9 +216,28 @@
               "type" : "null"
             } ]
           },
+          "environmentKey" : {
+            "description" : "The environment the deployment was to",
+            "example" : "production",
+            "type" : [ "string", "null" ]
+          },
+          "environmentTier" : {
+            "description" : "That environment's tier",
+            "enum" : [ "production", "pre_production", "development", "other" ],
+            "type" : [ "string", "null" ]
+          },
+          "eventId" : {
+            "description" : "A derived event's id: the hex sha256 of its kind, work item URI, change sha and deployment id (#89)",
+            "type" : [ "string", "null" ]
+          },
           "filterTruncated" : {
             "description" : "True when a neighbourhood filter let this through because its walk was cut short",
             "type" : [ "boolean", "null" ]
+          },
+          "lineage" : {
+            "description" : "Whether the deployment's artifact says which changes it contains",
+            "enum" : [ "known", "unknown" ],
+            "type" : [ "string", "null" ]
           },
           "occurredAt" : {
             "description" : "When the change was committed",
@@ -207,7 +246,7 @@
           },
           "op" : {
             "description" : "What the change did",
-            "enum" : [ "node.created", "node.updated", "node.retired", "node.restored", "node.deleted", "edge.created", "edge.updated", "edge.deleted", "proposal.accepted", "proposal.rejected" ],
+            "enum" : [ "node.created", "node.updated", "node.retired", "node.restored", "node.deleted", "edge.created", "edge.updated", "edge.deleted", "proposal.accepted", "proposal.rejected", "work_item.live", "work_item.regressed", "deployment.failed", "deployment.lineage_unknown" ],
             "type" : "string"
           },
           "sequence" : {
@@ -216,9 +255,18 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "sourceId" : {
+            "description" : "The deployment's identifier in the system that reported it, such as its run URL",
+            "type" : [ "string", "null" ]
+          },
           "sourceSystem" : {
             "description" : "The source system the write stated",
             "example" : "github",
+            "type" : [ "string", "null" ]
+          },
+          "status" : {
+            "description" : "How the deployment ended",
+            "example" : "SUCCESS",
             "type" : [ "string", "null" ]
           },
           "subjectId" : {
@@ -244,6 +292,18 @@
             "description" : "The type of the node changed, or of an edge's from end",
             "example" : "Repository",
             "type" : "string"
+          },
+          "workItemUri" : {
+            "description" : "The work item a work_item event is about",
+            "example" : "chorus://task/01JABC",
+            "type" : [ "string", "null" ]
+          },
+          "workItems" : {
+            "description" : "For deployment.failed, the work items the deployment would have made live",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
           }
         },
         "required" : [ "changedProperties", "occurredAt", "op", "sequence", "subjectId", "subjectKind", "targetKey", "targetType" ],
@@ -265,6 +325,14 @@
             },
             "type" : [ "array", "null" ]
           },
+          "environmentTiers" : {
+            "description" : "Environment tiers whose derived events are followed: production, pre_production, development, other",
+            "example" : [ "production" ],
+            "items" : {
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
+          },
           "keyPrefix" : {
             "description" : "A key prefix a followed node, or an edge end, has",
             "example" : "github.com/acme/",
@@ -274,6 +342,14 @@
             "description" : "A node whose neighbourhood is followed, Type:key",
             "example" : "Service:payments-api",
             "type" : [ "string", "null" ]
+          },
+          "ops" : {
+            "description" : "Kinds of event followed, such as work_item.live; family.* follows a family, such as work_item.*",
+            "example" : [ "work_item.live" ],
+            "items" : {
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
           },
           "types" : {
             "description" : "Node types followed, and edges touching them",
@@ -1292,6 +1368,34 @@
           }
         },
         "required" : [ "aliases", "name" ],
+        "type" : "object"
+      },
+      "EnvironmentStatusDto" : {
+        "properties" : {
+          "changes" : {
+            "description" : "The shas of the changes carrying the work item there",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "deployedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "deploymentId" : {
+            "description" : "The latest successful deployment there of a family that carries the work item",
+            "type" : [ "string", "null" ]
+          },
+          "environment" : {
+            "$ref" : "#/components/schemas/EnvironmentRef"
+          },
+          "state" : {
+            "enum" : [ "live", "regressed", "never_deployed", "unknown" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "changes", "environment", "state" ],
         "type" : "object"
       },
       "FailureReasonResponse" : {
@@ -3355,6 +3459,22 @@
         },
         "required" : [ "id", "uri" ],
         "type" : "object"
+      },
+      "WorkItemStatusResponse" : {
+        "properties" : {
+          "environments" : {
+            "description" : "Most critical environment first, then by key; empty when no deployment has reached it",
+            "items" : {
+              "$ref" : "#/components/schemas/EnvironmentStatusDto"
+            },
+            "type" : "array"
+          },
+          "workItem" : {
+            "$ref" : "#/components/schemas/WorkItemRef"
+          }
+        },
+        "required" : [ "environments", "workItem" ],
+        "type" : "object"
       }
     }
   },
@@ -3455,6 +3575,22 @@
             "format" : "int32",
             "type" : "integer"
           }
+        }, {
+          "description" : "Comma-separated event kinds, such as work_item.live, or families of them, such as work_item.*",
+          "in" : "query",
+          "name" : "ops",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Comma-separated environment tiers: derived lifecycle events (#89) of deployments to these",
+          "in" : "query",
+          "name" : "environmentTiers",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -3535,6 +3671,20 @@
           "schema" : {
             "format" : "int32",
             "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "ops",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "environmentTiers",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "responses" : {
@@ -6169,6 +6319,34 @@
           }
         },
         "summary" : "Where a work item is live: every deployment of an artifact containing a change that implements it",
+        "tags" : [ "Change Lineage" ]
+      }
+    },
+    "/api/v1/work-items/status" : {
+      "get" : {
+        "description" : "uri is the ExternalWorkItem's URI exactly as written. For each environment a deployment of an artifact family that has carried the work item reached, the state its latest successful deployment there leaves it in, with that deployment and the changes carrying it. Where families disagree, regressed wins over live, live over unknown, and unknown over never_deployed. The same comparison the lifecycle events are derived by.",
+        "operationId" : "status",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "uri",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkItemStatusResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "A work item's state in each environment: live, regressed, never_deployed or unknown",
         "tags" : [ "Change Lineage" ]
       }
     },

@@ -1,5 +1,5 @@
 {
-  "version": "1.11.0",
+  "version": "1.12.0",
   "nodeTypes": [
     {
       "name": "Repository",
@@ -473,7 +473,7 @@
       "properties": [
         { "name": "sequence", "type": "int", "required": true, "description": "Its place in the log: gap-free, ever-increasing, the cursor a reader resumes from", "examples": [42] },
         { "name": "occurredAt", "type": "instant", "required": true, "description": "When the change was committed", "examples": ["2026-12-01T10:00:00Z"] },
-        { "name": "op", "type": "string", "required": true, "description": "What the change did, such as node.updated or edge.created", "examples": ["node.updated", "edge.created"] },
+        { "name": "op", "type": "string", "required": true, "description": "What the change did, such as node.updated or edge.created", "examples": ["node.updated", "edge.created", "work_item.live"] },
         { "name": "targetType", "type": "string", "required": true, "description": "The type of the node changed, or of a relationship's from end", "examples": ["Repository"] },
         { "name": "targetKey", "type": "string", "required": true, "description": "The key of the node changed, or of a relationship's from end", "examples": ["github.com/acme/payments"] },
         { "name": "edgeType", "type": "string", "required": false, "description": "The relationship's type, for a change to one", "examples": ["OWNED_BY"] },
@@ -483,7 +483,19 @@
         { "name": "subjectId", "type": "string", "required": true, "description": "Who made the change: a user, a service principal, or system", "examples": ["dan"] },
         { "name": "subjectKind", "type": "string", "required": true, "description": "What kind of subject made the change", "enum": ["user", "service", "agent", "system"], "examples": ["user"] },
         { "name": "sourceSystem", "type": "string", "required": false, "description": "The source system the write stated", "examples": ["github"] },
-        { "name": "syncRunId", "type": "string", "required": false, "description": "The sync run that made the change, where one did", "examples": ["0b9f4d1e-6c1a-4b8e-9f2a-3c5d7e9f1a2b"] }
+        { "name": "syncRunId", "type": "string", "required": false, "description": "The sync run that made the change, where one did", "examples": ["0b9f4d1e-6c1a-4b8e-9f2a-3c5d7e9f1a2b"] },
+        { "name": "eventId", "type": "string", "required": false, "description": "A derived event's id: the hex sha256 of its kind, work item URI, change sha and deployment id, so the feed keeps one", "examples": ["4f9e8a0c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b"] },
+        { "name": "workItemUri", "type": "string", "required": false, "description": "The URI of the work item a work_item event is about", "examples": ["chorus://task/01JABC"] },
+        { "name": "changeSha", "type": "string", "required": false, "description": "The sha of the change that carried the work item in or out", "examples": ["a1b2c3"] },
+        { "name": "deploymentId", "type": "string", "required": false, "description": "The id of the deployment that caused a derived event", "examples": ["Deployment:acme/payments:1.4.0#production#1789297200"] },
+        { "name": "environmentKey", "type": "string", "required": false, "description": "The key of the environment the deployment was to", "examples": ["production"] },
+        { "name": "environmentTier", "type": "string", "required": false, "description": "That environment's tier, other where it has none", "enum": ["production", "pre_production", "development", "other"], "examples": ["production"] },
+        { "name": "status", "type": "string", "required": false, "description": "How the deployment that caused a derived event ended", "examples": ["SUCCESS", "FAILED"] },
+        { "name": "deployedAt", "type": "instant", "required": false, "description": "When the deployment that caused a derived event happened", "examples": ["2026-09-13T11:00:00Z"] },
+        { "name": "workItems", "type": "string[]", "required": false, "description": "For deployment.failed, the URIs of the work items the deployment would have made live", "examples": [["chorus://task/01JABC"]] },
+        { "name": "lineage", "type": "string", "required": false, "description": "Whether the deployment's artifact says which changes it contains", "enum": ["known", "unknown"], "examples": ["known"] },
+        { "name": "sourceId", "type": "string", "required": false, "description": "The deployment's identifier in the system that reported it, such as its run URL", "examples": ["https://github.com/acme/payments/actions/runs/7"] },
+        { "name": "causedBy", "type": "int", "required": false, "description": "The sequence of the last write of the deployment that derivation had read when it derived the event", "examples": [41] }
       ],
       "meta": true,
       "displayProperty": "sequence",
@@ -512,7 +524,9 @@
         { "name": "edgeTypes", "type": "string[]", "required": false, "description": "The relationship types it follows", "examples": [["DEPENDS_ON"]] },
         { "name": "keyPrefix", "type": "string", "required": false, "description": "The key prefix a followed node or relationship end has", "examples": ["github.com/acme/"] },
         { "name": "nodeId", "type": "string", "required": false, "description": "The node whose neighbourhood it follows", "examples": ["Service:payments-api"] },
-        { "name": "depth", "type": "int", "required": false, "description": "How many hops out from nodeId it follows, 1 or 2", "examples": [1] }
+        { "name": "depth", "type": "int", "required": false, "description": "How many hops out from nodeId it follows, 1 or 2", "examples": [1] },
+        { "name": "ops", "type": "string[]", "required": false, "description": "The kinds of event it follows; family.* follows a family", "examples": [["work_item.live"]] },
+        { "name": "environmentTiers", "type": "string[]", "required": false, "description": "The environment tiers whose derived events it follows", "examples": [["production"]] }
       ],
       "meta": true,
       "displayProperty": "name",

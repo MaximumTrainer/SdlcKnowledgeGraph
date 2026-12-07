@@ -6,6 +6,10 @@ import java.time.Instant
 /**
  * What a change did (#76, FR1), under the name the feed publishes it by. Proposals (#74) are named
  * here so a client can rely on the vocabulary, though nothing on this branch writes them yet.
+ *
+ * The last four are derived (#89, ADR-0024): not a write to the graph but what a deployment's writes
+ * mean for the work items it carries, published once by the graph rather than worked out by every
+ * consumer. Each carries [DerivedFacts].
  */
 enum class ChangeOp(
     val wireName: String,
@@ -20,7 +24,14 @@ enum class ChangeOp(
     EDGE_DELETED("edge.deleted"),
     PROPOSAL_ACCEPTED("proposal.accepted"),
     PROPOSAL_REJECTED("proposal.rejected"),
+    WORK_ITEM_LIVE("work_item.live"),
+    WORK_ITEM_REGRESSED("work_item.regressed"),
+    DEPLOYMENT_FAILED("deployment.failed"),
+    DEPLOYMENT_LINEAGE_UNKNOWN("deployment.lineage_unknown"),
     ;
+
+    /** The family it belongs to, the part before the dot: `node`, `work_item`, `deployment`. */
+    val family: String get() = wireName.substringBefore('.')
 
     companion object {
         fun fromWireName(value: String): ChangeOp? = entries.firstOrNull { it.wireName == value }
@@ -48,6 +59,7 @@ data class ChangedEdge(
  * @param sequence its place in the log: gap-free and ever-increasing, the cursor a client resumes from
  * @param filterTruncated set on an event a neighbourhood filter let through because the neighbourhood
  *   was cut short by its limit, so its reader knows it may not be about the neighbourhood at all
+ * @param derived what a derived event (#89) is about; null for a change to the graph itself
  */
 data class ChangeEvent(
     val sequence: Long,
@@ -62,6 +74,7 @@ data class ChangeEvent(
     val sourceSystem: String? = null,
     val syncRunId: String? = null,
     val filterTruncated: Boolean = false,
+    val derived: DerivedFacts? = null,
 ) {
     /** The id of the node the change is about. */
     val targetId: String get() = "$targetType:$targetKey"
@@ -77,7 +90,10 @@ data class ChangeEvent(
  * - [edgeTypes] keeps an edge of a listed type, and on its own keeps no nodes;
  * - [keyPrefix] keeps an event whose target's key, or either end's, starts with it;
  * - [nodeId] and [depth] keep the events on a node and its neighbourhood, up to two hops out. The
- *   neighbourhood is read from the graph, so [matches] leaves it to the feed.
+ *   neighbourhood is read from the graph, so [matches] leaves it to the feed;
+ * - [ops] keeps events of those kinds, `family.*` a whole family such as `work_item.*` (#89);
+ * - [environmentTiers] keeps derived events in an environment of those tiers, and no other event,
+ *   since a change to the graph itself is in no environment (#89).
  */
 data class ChangeFilters(
     val types: Set<String> = emptySet(),
@@ -85,8 +101,14 @@ data class ChangeFilters(
     val keyPrefix: String? = null,
     val nodeId: String? = null,
     val depth: Int? = null,
+    val ops: Set<String> = emptySet(),
+    val environmentTiers: Set<String> = emptySet(),
 ) {
-    fun matches(event: ChangeEvent): Boolean = kind(event) && prefix(event)
+    fun matches(event: ChangeEvent): Boolean = kind(event) && prefix(event) && op(event) && tier(event)
+
+    private fun op(event: ChangeEvent): Boolean = ops.isEmpty() || event.op.wireName in ops || "${event.op.family}$FAMILY_SUFFIX" in ops
+
+    private fun tier(event: ChangeEvent): Boolean = environmentTiers.isEmpty() || event.derived?.environmentTier in environmentTiers
 
     private fun kind(event: ChangeEvent): Boolean {
         val edge = event.edge
@@ -105,6 +127,20 @@ data class ChangeFilters(
 
     /** The neighbourhood's depth, one hop unless it says otherwise; null without a node. */
     val neighbourhoodDepth: Int? get() = nodeId?.let { depth ?: 1 }
+
+    companion object {
+        private const val FAMILY_SUFFIX = ".*"
+
+        /** Every value [ops] may hold: each kind of event, and each family of them as `family.*`. */
+        val KNOWN_OPS: List<String> =
+            ChangeOp.entries.map { it.wireName } + ChangeOp.entries.map { it.family + FAMILY_SUFFIX }.distinct()
+
+        /** Whether [op] names a kind of event the feed publishes, or a family of them. */
+        fun isKnownOp(op: String): Boolean = op in KNOWN_OPS
+
+        /** Whether [tier] is an environment tier (#87), as the derived events name it. */
+        fun isKnownTier(tier: String): Boolean = EnvironmentTier.entries.any { it.wire == tier }
+    }
 }
 
 /**

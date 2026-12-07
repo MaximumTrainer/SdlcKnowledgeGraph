@@ -7,6 +7,7 @@ import com.repodatagraph.domain.model.ChangeOp
 import com.repodatagraph.domain.model.ChangePage
 import com.repodatagraph.domain.model.ChangeQuery
 import com.repodatagraph.domain.model.ChangedEdge
+import com.repodatagraph.domain.model.DerivedFacts
 import com.repodatagraph.domain.policy.Subject
 import com.repodatagraph.domain.policy.SubjectKind
 import com.repodatagraph.domain.port.`in`.ChangeFeedUseCase
@@ -184,5 +185,93 @@ class ChangeFeedControllerTest {
             .andExpect(content().contentTypeCompatibleWith("application/json"))
             .andExpect(jsonPath("$.error").value("cursor expired"))
             .andExpect(jsonPath("$.oldestSequence").value(100))
+    }
+
+    @Test
+    fun `event kinds and environment tiers narrow the page (#89)`() {
+        val query =
+            ChangeQuery(
+                limit = 100,
+                filters = ChangeFilters(ops = setOf("work_item.live", "deployment.failed"), environmentTiers = setOf("production")),
+            )
+        whenever(feed.page(copilot, query))
+            .thenReturn(ChangePage(listOf(live), nextCursor = 7, latestSequence = 7, oldestSequence = 1, truncatedByPolicy = 0))
+
+        mockMvc
+            .perform(get("/api/v1/changes?ops=work_item.live,deployment.failed&environmentTiers=production"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.items.length()").value(1))
+    }
+
+    @Test
+    fun `a derived event carries what it is about, and the deployment that caused it (#89)`() {
+        whenever(feed.page(eq(copilot), any()))
+            .thenReturn(ChangePage(listOf(live), nextCursor = 7, latestSequence = 7, oldestSequence = 1, truncatedByPolicy = 0))
+
+        mockMvc
+            .perform(get("/api/v1/changes"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.items[0].op").value("work_item.live"))
+            .andExpect(jsonPath("$.items[0].targetType").value("ExternalWorkItem"))
+            .andExpect(jsonPath("$.items[0].targetKey").value("chorus://task/01JABC"))
+            .andExpect(jsonPath("$.items[0].eventId").value(EVENT_ID))
+            .andExpect(jsonPath("$.items[0].workItemUri").value("chorus://task/01JABC"))
+            .andExpect(jsonPath("$.items[0].changeSha").value("a1b2c3"))
+            .andExpect(jsonPath("$.items[0].deploymentId").value(DEPLOYMENT))
+            .andExpect(jsonPath("$.items[0].environmentKey").value("production"))
+            .andExpect(jsonPath("$.items[0].environmentTier").value("production"))
+            .andExpect(jsonPath("$.items[0].status").value("SUCCESS"))
+            .andExpect(jsonPath("$.items[0].deployedAt").value("2026-12-01T09:00:00Z"))
+            .andExpect(jsonPath("$.items[0].lineage").value("known"))
+            .andExpect(jsonPath("$.items[0].sourceSystem").value("github-actions"))
+            .andExpect(jsonPath("$.items[0].sourceId").value("https://github.com/acme/payments/actions/runs/7"))
+            .andExpect(jsonPath("$.items[0].causedBy").value(5))
+            .andExpect(jsonPath("$.items[0].workItems").doesNotExist())
+            .andExpect(jsonPath("$.items[0].edge").doesNotExist())
+    }
+
+    @Test
+    fun `an event kind or a tier the feed does not know is refused, naming it (#89)`() {
+        mockMvc
+            .perform(get("/api/v1/changes?ops=work_item.shipped"))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.field").value("ops"))
+        mockMvc
+            .perform(get("/api/v1/changes?environmentTiers=prod"))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.field").value("environmentTiers"))
+        verify(feed, never()).page(any(), any())
+    }
+
+    private val live =
+        ChangeEvent(
+            sequence = 7,
+            occurredAt = at,
+            op = ChangeOp.WORK_ITEM_LIVE,
+            targetType = "ExternalWorkItem",
+            targetKey = "chorus://task/01JABC",
+            subjectId = "system",
+            subjectKind = "system",
+            sourceSystem = "github-actions",
+            syncRunId = "run-1",
+            derived =
+                DerivedFacts(
+                    eventId = EVENT_ID,
+                    deploymentId = DEPLOYMENT,
+                    environmentKey = "production",
+                    environmentTier = "production",
+                    status = "SUCCESS",
+                    deployedAt = Instant.parse("2026-12-01T09:00:00Z"),
+                    workItemUri = "chorus://task/01JABC",
+                    changeSha = "a1b2c3",
+                    lineage = "known",
+                    sourceId = "https://github.com/acme/payments/actions/runs/7",
+                    causedBy = 5,
+                ),
+        )
+
+    private companion object {
+        const val DEPLOYMENT = "Deployment:acme/payments:1.4.0#production#1789297200"
+        const val EVENT_ID = "4f9e8a0c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b"
     }
 }

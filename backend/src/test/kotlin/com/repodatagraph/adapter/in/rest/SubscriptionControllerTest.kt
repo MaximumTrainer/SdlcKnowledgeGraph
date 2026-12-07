@@ -102,6 +102,24 @@ class SubscriptionControllerTest {
     }
 
     @Test
+    fun `a subscription may follow only some event kinds, in some environment tiers (#89)`() {
+        val filters = ChangeFilters(ops = setOf("work_item.live"), environmentTiers = setOf("production"))
+        val draft = SubscriptionDraft(name = "lifecycle", url = "https://hooks.example.com/sdlc", filters = filters)
+        whenever(subscriptions.create(ops, draft)).thenReturn(CreatedSubscription(hook.copy(filters = filters), "s3cr3t"))
+
+        mockMvc
+            .perform(
+                create(
+                    """{"name":"lifecycle","url":"https://hooks.example.com/sdlc",""" +
+                        """"filters":{"ops":["work_item.live"],"environmentTiers":["production"]}}""",
+                ),
+            ).andExpect(status().isCreated)
+            .andExpect(jsonPath("$.filters.ops[0]").value("work_item.live"))
+            .andExpect(jsonPath("$.filters.environmentTiers[0]").value("production"))
+            .andExpect(jsonPath("$.filters.types").doesNotExist())
+    }
+
+    @Test
     fun `a subscription the rules refuse is a 400 naming each problem`() {
         whenever(subscriptions.create(eq(ops), any()))
             .thenThrow(InvalidSubscriptionException(listOf("url must use https", "unknown node type Repo")))
