@@ -89,3 +89,36 @@ test_the_refused_kinds_are_configuration if {
 		with data.sdlc.config.agent_api.refused_kinds as []
 	d.allow
 }
+
+# Outbound webhooks (#76, FR5): an agent may not create, change or remove a subscription through the
+# REST API, whatever its scopes and roles; a person or a service with the same ones may. Reading the
+# feed is open to it as any read is.
+subscription := {"kind": "node", "type": "Subscription"}
+
+test_an_agent_may_not_subscribe_over_rest if {
+	bot := {"id": "bot", "kind": "agent", "scopes": all_scopes, "teams": []}
+	d := decide_as(bot, "create", subscription)
+	not d.allow
+	d.policy == "agents.subscriptions"
+	d.reason == "an agent may not manage webhook subscriptions through the REST API"
+}
+
+test_an_agent_may_not_remove_a_subscription_either if {
+	bot := {"id": "bot", "kind": "agent", "scopes": all_scopes, "teams": []}
+	not decide_as(bot, "delete", subscription).allow
+}
+
+test_an_operator_may_subscribe if {
+	ops := {"id": "ops", "kind": "user", "scopes": ["graph:read", "graph:write"], "roles": ["operator"], "teams": []}
+	decide_as(ops, "create", subscription).allow
+}
+
+test_a_service_may_subscribe if {
+	connector := {"id": "c", "kind": "service", "scopes": all_scopes, "teams": []}
+	decide_as(connector, "create", subscription).allow
+}
+
+test_an_agent_may_read_the_change_feed if {
+	copilot := {"id": "copilot", "kind": "agent", "scopes": ["graph:read"], "roles": ["agent-reader"], "teams": []}
+	decide_as(copilot, "read", {"kind": "endpoint", "filtered": true}).allow
+}

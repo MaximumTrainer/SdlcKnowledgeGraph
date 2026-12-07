@@ -1,5 +1,6 @@
 package com.repodatagraph.application.lifecycle
 
+import com.repodatagraph.application.changefeed.ChangeLogRetention
 import com.repodatagraph.application.connector.DeltaResult
 import com.repodatagraph.application.connector.RunStatus
 import com.repodatagraph.application.connector.SyncRunRecorder
@@ -11,6 +12,7 @@ import com.repodatagraph.domain.lifecycle.ArchiveSettings
 import com.repodatagraph.domain.port.out.ArchiveSink
 import com.repodatagraph.domain.port.out.ArchiveStore
 import com.repodatagraph.domain.port.out.ArchiveWriter
+import com.repodatagraph.domain.port.out.ChangeLog
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -167,5 +169,37 @@ class ArchiveServiceTest {
         assertThat(status.mode).isEqualTo(ArchiveMode.DRY_RUN)
         assertThat(status.retention).isEqualTo(Duration.ofDays(365))
         assertThat(status.eligible).isEqualTo(ArchiveCounts(4, 1))
+    }
+
+    @Test
+    fun `a purge also trims the change log to its own retention (#76, FR10)`() {
+        eligible(1, 0)
+        val changeLog: ChangeLog = mock()
+        whenever(changeLog.trim(now.minus(Duration.ofDays(30)))).thenReturn(7)
+
+        val result =
+            ArchiveService(
+                settings(),
+                store,
+                writer,
+                runs,
+                Clock.fixed(now, ZoneOffset.UTC),
+                ChangeLogRetention(changeLog, Duration.ofDays(30)),
+            ).run(dryRun = false)
+
+        assertThat(result.changeEventsTrimmed).isEqualTo(7)
+    }
+
+    @Test
+    fun `a dry run or an export leaves the change log alone`() {
+        eligible(1, 0)
+        val changeLog: ChangeLog = mock()
+        val retention = ChangeLogRetention(changeLog, Duration.ofDays(30))
+        val clock = Clock.fixed(now, ZoneOffset.UTC)
+
+        ArchiveService(settings(), store, writer, runs, clock, retention).run(dryRun = true)
+        ArchiveService(settings(mode = ArchiveMode.EXPORT), store, writer, runs, clock, retention).run(dryRun = false)
+
+        verifyNoInteractions(changeLog)
     }
 }
