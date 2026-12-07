@@ -33,7 +33,7 @@ class McpEndpointContractTest {
             answer(call)
         }
     private val audit = RecordingAudit()
-    private val caller = McpCaller(authorization = "Bearer t", subject = "copilot", kind = "agent", requestId = "r-1", remote = "10.0.0.1")
+    private var caller = McpCaller(authorization = "Bearer t", subject = "copilot", kind = "agent", requestId = "r-1", remote = "10.0.0.1")
     private val endpoint =
         McpEndpoint(
             catalog = catalog,
@@ -99,7 +99,7 @@ class McpEndpointContractTest {
     @Test
     fun `the tool list is the generated manifest, schemas and all`() {
         val tools = rpc("tools/list").second.path("result").path("tools")
-        assertEquals(catalog.tools.map { it.name }, tools.map { it.path("name").asText() })
+        assertEquals(catalog.tools.filter { it.requiresRole == null }.map { it.name }, tools.map { it.path("name").asText() })
         val upsert = tools.first { it.path("name").asText() == "upsert_Service" }
         assertEquals("object", upsert.path("inputSchema").path("type").asText())
         assertEquals(
@@ -122,6 +122,20 @@ class McpEndpointContractTest {
                 .path("enum")
                 .map { it.asText() },
         )
+    }
+
+    @Test
+    fun `propose_fact is listed only to a caller holding agent-curator (#74)`() {
+        fun listed() =
+            rpc("tools/list")
+                .second
+                .path("result")
+                .path("tools")
+                .map { it.path("name").asText() }
+
+        assertTrue("propose_fact" !in listed())
+        caller = caller.copy(roles = listOf("agent-curator"))
+        assertEquals(catalog.tools.map { it.name }, listed())
     }
 
     @Test

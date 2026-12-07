@@ -91,6 +91,7 @@ class McpToolManifestTest {
                 "context_pack",
                 "evaluate_policy",
                 "watch_changes",
+                "propose_fact",
                 "upsert_Service",
             ),
             names(),
@@ -182,6 +183,26 @@ class McpToolManifestTest {
             listOf("production", "pre_production", "development", "other"),
             properties.path("environmentTiers").path("items").path("enum").map { it.asText() },
         )
+    }
+
+    @Test
+    fun `propose_fact takes an ontology fact, how sure, why and on what evidence, for agent-curator only (#74)`() {
+        val propose = tool("propose_fact")
+        val schema = propose.path("inputSchema")
+        val properties = schema.path("properties")
+        assertEquals(listOf("kind", "payload", "confidence"), schema.path("required").map { it.asText() })
+        assertEquals(listOf("node", "edge"), properties.path("kind").path("enum").map { it.asText() })
+        assertEquals(
+            listOf("Service", "DEPENDS_ON"),
+            properties.path("payload").path("properties").path("type").path("enum").map { it.asText() },
+            "the types a person may write and every edge type; never a meta type",
+        )
+        assertEquals(0.99, properties.path("confidence").path("maximum").asDouble())
+        assertEquals("array", properties.path("evidence").path("type").asText())
+        assertEquals("boolean", properties.path("force").path("type").asText())
+        assertEquals("agent-curator", propose.path("requiresRole").asText())
+        assertEquals(false, propose.path("annotations").path("readOnlyHint").asBoolean(true))
+        assertEquals(false, propose.path("annotations").path("destructiveHint").asBoolean(true))
     }
 
     @Test

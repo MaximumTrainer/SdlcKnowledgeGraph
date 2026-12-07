@@ -93,7 +93,7 @@ class ContextPackControllerTest {
             used = BudgetUsed(nodes = 2, tokens = 42, bytes = 160),
             estimator = "heuristic",
             asOf = null,
-            policyRevision = "sdlc-authz-1.2.0",
+            policyRevision = "sdlc-authz-1.3.0",
             citations = linkedMapOf("n1" to PackCitation(payments)),
             freshness = mapOf("github" to 90L),
             generatedAt = Instant.parse("2026-12-07T10:00:00Z"),
@@ -231,7 +231,7 @@ class ContextPackControllerTest {
                 .asInt(),
         )
         assertEquals("heuristic", decoded.path("budget").path("estimator").asText())
-        assertEquals("sdlc-authz-1.2.0", decoded.path("policyRevision").asText())
+        assertEquals("sdlc-authz-1.3.0", decoded.path("policyRevision").asText())
         assertEquals(
             payments,
             decoded

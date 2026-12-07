@@ -49,9 +49,17 @@ class McpToolCatalogTest {
         assertEquals(
             McpToolCalls.READ_TOOLS,
             catalog.tools
-                .filter { it.nodeType == null }
+                .filter { it.nodeType == null && it.requiresRole == null }
                 .map { it.name }
                 .toSet(),
+        )
+    }
+
+    @Test
+    fun `propose_fact is the one tool that needs a role, agent-curator (#74)`() {
+        assertEquals(
+            listOf("propose_fact" to "agent-curator"),
+            catalog.tools.filter { it.requiresRole != null }.map { it.name to it.requiresRole },
         )
     }
 
