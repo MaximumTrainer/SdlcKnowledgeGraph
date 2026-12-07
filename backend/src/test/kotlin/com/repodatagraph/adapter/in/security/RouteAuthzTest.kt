@@ -51,6 +51,33 @@ class RouteAuthzTest {
     }
 
     @Test
+    fun `writing to the agent ledger is record, on graph read, and reading it is read (#78)`() {
+        assertEquals(setOf(AuthzAction.RECORD), actions("POST", "/api/v1/agent-runs"))
+        assertEquals(setOf(AuthzAction.RECORD), actions("POST", "/api/v1/agent-runs/r-1/decisions"))
+        assertEquals(setOf(AuthzAction.RECORD), actions("POST", "/api/v1/agent-runs/r-1/finish"))
+        assertEquals(setOf(AuthzAction.RECORD), actions("POST", "/api/v1/agent-runs/r-1/consulted"))
+        assertEquals(setOf(AuthzAction.READ), actions("GET", "/api/v1/agent-runs"))
+        assertEquals(setOf(AuthzAction.READ), actions("GET", "/api/v1/agent-runs/r-1"))
+        assertEquals(setOf(AuthzAction.READ), actions("GET", "/api/v1/graph/agent-activity"))
+        // The ledger is about attribution, not permission: a key that may only read may record.
+        assertEquals(
+            RouteRequirement.Scopes(setOf(GraphScope.READ)),
+            ScopePolicy.requirementFor("POST", "/api/v1/agent-runs/r-1/decisions"),
+        )
+    }
+
+    @Test
+    fun `a run is a node of its own type, and the ledger's reads are filtered (#78)`() {
+        assertEquals(AuthzResource(ResourceKind.NODE, type = "AgentRun"), resource("POST", "/api/v1/agent-runs"))
+        assertEquals(
+            AuthzResource(ResourceKind.NODE, type = "AgentRun", key = "r-1"),
+            resource("POST", "/api/v1/agent-runs/r-1/decisions"),
+        )
+        assertEquals(AuthzResource(ResourceKind.NODE, type = "AgentRun", filtered = true), resource("GET", "/api/v1/agent-runs"))
+        assertEquals(AuthzResource(ResourceKind.ENDPOINT, filtered = true), resource("GET", "/api/v1/graph/agent-activity"))
+    }
+
+    @Test
     fun `a proposal is a node of its own type, its reads filtered by what each proposes (#74)`() {
         assertEquals(AuthzResource(ResourceKind.NODE, type = "Proposal", filtered = true), resource("GET", "/api/v1/proposals"))
         assertEquals(

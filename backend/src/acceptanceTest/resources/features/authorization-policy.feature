@@ -10,7 +10,7 @@ Feature: one authorisation policy decides every request
   Scenario: the policy in force is published
     When I GET "/api/v1/policy"
     Then the response status is 200
-    And the body field "revision" is "sdlc-authz-1.3.0"
+    And the body field "revision" is "sdlc-authz-1.4.0"
     And the body field "engine" is "embedded-wasm"
     And the body field "failMode" is "closed"
 

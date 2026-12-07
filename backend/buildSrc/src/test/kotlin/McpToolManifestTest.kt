@@ -92,6 +92,9 @@ class McpToolManifestTest {
                 "evaluate_policy",
                 "watch_changes",
                 "propose_fact",
+                "start_run",
+                "record_decision",
+                "finish_run",
                 "upsert_Service",
             ),
             names(),
@@ -138,8 +141,8 @@ class McpToolManifestTest {
         assertEquals(listOf("DEPENDS_ON"), tool("list_edges").path("inputSchema").path("properties").path("edgeType").path("enum").map { it.asText() })
         assertEquals(listOf("change-impact"), tool("context_pack").path("inputSchema").path("properties").path("template").path("enum").map { it.asText() })
         assertEquals(listOf("nodeId"), tool("blast_radius").path("inputSchema").path("required").map { it.asText() })
-        // Every read tool; propose_fact writes a proposal, and the upserts write the graph.
-        manifest.path("tools").filterNot { it.path("name").asText().startsWith("upsert_") || it.has("requiresRole") }.forEach {
+        // Every read tool; propose_fact writes a proposal, the run tools the ledger, and the upserts the graph.
+        manifest.path("tools").filterNot { it.path("name").asText().let { name -> name.startsWith("upsert_") || name in LEDGER } || it.has("requiresRole") }.forEach {
             assertEquals(true, it.path("annotations").path("readOnlyHint").asBoolean(), it.path("name").asText())
         }
     }
@@ -207,6 +210,35 @@ class McpToolManifestTest {
     }
 
     @Test
+    fun `the run tools record what an agent did, for any agent, never as reads (#78)`() {
+        val start = tool("start_run").path("inputSchema")
+        assertEquals(listOf("goal"), start.path("required").map { it.asText() })
+        assertEquals(1000, start.path("properties").path("goal").path("maxLength").asInt())
+
+        val record = tool("record_decision").path("inputSchema")
+        val properties = record.path("properties")
+        assertEquals(listOf("kind", "action", "target", "rationale"), record.path("required").map { it.asText() })
+        assertEquals(listOf("act", "abstain", "propose", "escalate"), properties.path("kind").path("enum").map { it.asText() })
+        assertEquals(200, properties.path("action").path("maxLength").asInt())
+        assertEquals(2000, properties.path("rationale").path("maxLength").asInt())
+        assertEquals("string", properties.path("runId").path("type").asText())
+        assertEquals(listOf("auto"), properties.path("cites").path("oneOf")[0].path("enum").map { it.asText() })
+        assertEquals("array", properties.path("cites").path("oneOf")[1].path("type").asText())
+        assertEquals(
+            listOf("blastRadiusNodes", "maxConfidence", "minConfidence", "truncated"),
+            properties.path("riskAssessment").path("properties").fieldNames().asSequence().toList(),
+        )
+
+        val finish = tool("finish_run").path("inputSchema")
+        assertEquals(listOf("succeeded", "failed", "abandoned"), finish.path("properties").path("status").path("enum").map { it.asText() })
+        LEDGER.forEach {
+            assertTrue(tool(it).path("requiresRole").isMissingNode, "$it is listed for any agent key")
+            assertEquals(false, tool(it).path("annotations").path("readOnlyHint").asBoolean(true), it)
+            assertEquals(false, tool(it).path("annotations").path("destructiveHint").asBoolean(true), it)
+        }
+    }
+
+    @Test
     fun `every tool says what it is for`() {
         manifest.path("tools").forEach {
             assertTrue(it.path("description").asText().length >= 20, it.path("name").asText())
@@ -219,5 +251,9 @@ class McpToolManifestTest {
     fun `generating twice gives the same bytes`() {
         assertEquals(McpToolManifest.json(ontology), McpToolManifest.json(ontology))
         assertTrue(McpToolManifest.json(ontology).endsWith("}\n"))
+    }
+
+    private companion object {
+        val LEDGER = listOf("start_run", "record_decision", "finish_run")
     }
 }
