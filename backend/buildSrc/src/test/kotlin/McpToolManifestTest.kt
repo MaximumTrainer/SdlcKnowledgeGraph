@@ -160,12 +160,28 @@ class McpToolManifestTest {
         val schema = tool("watch_changes").path("inputSchema")
         val properties = schema.path("properties")
         assertTrue(schema.path("required").isMissingNode, "every argument is optional: no cursor is the latest page")
-        assertEquals(listOf("cursor", "types", "keyPrefix", "limit"), properties.fieldNames().asSequence().toList())
         assertEquals("integer", properties.path("cursor").path("type").asText())
         assertEquals(0, properties.path("cursor").path("minimum").asInt())
         assertEquals(listOf("Service", "SyncRun"), properties.path("types").path("items").path("enum").map { it.asText() })
         assertEquals(1000, properties.path("limit").path("maximum").asInt())
         assertEquals(true, tool("watch_changes").path("annotations").path("readOnlyHint").asBoolean())
+    }
+
+    @Test
+    fun `watch_changes also narrows by event kind and environment tier, from the feed's own vocabulary (#89)`() {
+        val properties = tool("watch_changes").path("inputSchema").path("properties")
+        assertEquals(
+            listOf("cursor", "types", "ops", "environmentTiers", "keyPrefix", "limit"),
+            properties.fieldNames().asSequence().toList(),
+        )
+        val ops = properties.path("ops").path("items").path("enum").map { it.asText() }
+        assertTrue("work_item.live" in ops, ops.toString())
+        assertTrue("work_item.*" in ops, ops.toString())
+        assertTrue("deployment.lineage_unknown" in ops, ops.toString())
+        assertEquals(
+            listOf("production", "pre_production", "development", "other"),
+            properties.path("environmentTiers").path("items").path("enum").map { it.asText() },
+        )
     }
 
     @Test
