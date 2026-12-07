@@ -140,7 +140,7 @@ counter node. A dry run or an export trims nothing. Its result reports `changeEv
 | Invalidate `describe_ontology`'s cache on FR9 | Nothing to invalidate | No cache exists on this branch |
 | A revoked user's subscription stops | Stops when the owner's principal is gone; a user's roles are the snapshot taken at creation | A user's role changes are not observable to the API between requests |
 | Several API instances | One dispatcher per instance; assumes one instance | The deployment runs one; a lease is needed before it runs more |
-| Derived events ([#89](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/89)) | Not built | `ChangeOp` and the emitter take new ops without a schema change |
+| Derived events ([#89](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/89)) | Built on this log as its outbox ([ADR-0024](/adr/0024-derived-lifecycle-events-are-published-by-the-graph)) | `ChangeOp` and the emitter took the new ops without a schema change |
 
 ## Consequences
 

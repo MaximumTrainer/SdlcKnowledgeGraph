@@ -728,7 +728,7 @@ Identity: `sequence`
 | `workItems` | `string[]` | no | For deployment.failed, the URIs of the work items the deployment would have made live | `["chorus://task/01JABC"]` |
 | `lineage` | `string`, one of `known`, `unknown` | no | Whether the deployment's artifact says which changes it contains | `known` |
 | `sourceId` | `string` | no | The deployment's identifier in the system that reported it, such as its run URL | `https://github.com/acme/payments/actions/runs/7` |
-| `causedBy` | `int` | no | The sequence of the write that completed the deployment the event was derived from | `41` |
+| `causedBy` | `int` | no | The sequence of the last write of the deployment that derivation had read when it derived the event | `41` |
 
 Example:
 

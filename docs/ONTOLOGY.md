@@ -400,7 +400,11 @@ rather than the software, so they do not count against the nine. The registry ma
 by the change feed: the node API refuses to write them and names `/api/v1/changes` and
 `/api/v1/subscriptions` instead. A change to an ontology version is itself logged, as a
 `node.updated` on `Ontology:<version>`, so a client following the feed knows to read the ontology
-again. `GET /api/v1/ontology` serves the flag with every node type, and the web interface
+again. 1.12.0 declares the facts a derived lifecycle event adds to a `ChangeEvent` (`eventId`,
+`workItemUri`, `changeSha`, `deploymentId`, `environmentKey`, `environmentTier`, `status`,
+`deployedAt`, `workItems`, `lineage`, `sourceId`, `causedBy`) and a `Subscription`'s `ops` and
+`environmentTiers` filters
+([ADR-0024](adr/0024-derived-lifecycle-events-are-published-by-the-graph.md)). `GET /api/v1/ontology` serves the flag with every node type, and the web interface
 leaves meta types out of its navigation; they can still be opened by their URL.
 
 Person, Policy, Incident, ChangeRequest and Requirement arrive with the M2 and M3 connectors that

@@ -945,12 +945,63 @@ changed it:
 
 `op` is one of `node.created`, `node.updated`, `node.retired`, `node.restored`, `node.deleted`,
 `edge.created`, `edge.updated`, `edge.deleted`; a new ontology version is a `node.updated` on
-`Ontology:<version>`. Every reader sees only the events the policy lets it read, as it would see
-the nodes themselves.
+`Ontology:<version>`. The graph also derives four kinds of event from deployments, below. Every
+reader sees only the events the policy lets it read, as it would see the nodes themselves.
 
 There are three ways to follow it, all taking the same filters: `types` (a node of the type, or an
-edge with an end of it), `edgeTypes`, `keyPrefix`, and `nodeId` with `depth` (1 or 2) for one
-node's neighbourhood.
+edge with an end of it), `edgeTypes`, `keyPrefix`, `nodeId` with `depth` (1 or 2) for one node's
+neighbourhood, `ops` (kinds of event, such as `work_item.live`, or families, such as `work_item.*`)
+and `environmentTiers` (`production`, `pre_production`, `development`, `other`; only derived events
+have a tier, so this filter leaves every other event out). An unknown kind or tier is a `400` naming
+the parameter.
+
+### Work item lifecycle events
+
+When a deployment's writes are in, the graph compares it with the latest earlier successful
+deployment of the same artifact family to the same environment, along the lineage of #85, and logs
+what changed for the work items it carries
+([#89](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/89), [ADR-0024](/adr/0024-derived-lifecycle-events-are-published-by-the-graph)):
+
+| `op` | Target | When |
+| --- | --- | --- |
+| `work_item.live` | `ExternalWorkItem`, by URI | A `SUCCESS` deployment carries a change implementing it that the one before did not; one per work item and change |
+| `work_item.regressed` | `ExternalWorkItem`, by URI | A `SUCCESS` deployment no longer carries a change implementing it that the one before did: a rollback or a revert |
+| `deployment.failed` | `Deployment` | A `FAILED` deployment; `workItems` are those it would have made live |
+| `deployment.lineage_unknown` | `Deployment` | Its artifacts contain no change, so nothing can be said about work items |
+
+```json
+{
+  "sequence": 1107,
+  "occurredAt": "2026-12-01T10:00:02Z",
+  "op": "work_item.live",
+  "targetType": "ExternalWorkItem",
+  "targetKey": "chorus://task/01JABC",
+  "changedProperties": [],
+  "subjectId": "deploy-bot",
+  "subjectKind": "service",
+  "sourceSystem": "github-actions",
+  "syncRunId": "5b1e...",
+  "eventId": "9f2c...",
+  "workItemUri": "chorus://task/01JABC",
+  "changeSha": "a1b2c3",
+  "deploymentId": "Deployment:acme/payments:1.4.0#production#1789297200",
+  "environmentKey": "production",
+  "environmentTier": "production",
+  "status": "SUCCESS",
+  "deployedAt": "2026-12-01T10:00:00Z",
+  "lineage": "known",
+  "sourceId": "https://github.com/acme/payments/actions/runs/42",
+  "causedBy": 1104
+}
+```
+
+`eventId` is the hex sha256 of the kind, work item URI, change sha and deployment id, and the log
+holds each id once, so writing a deployment again derives nothing new. `occurredAt` is when the
+event was logged and `deployedAt` when the deployment happened. The event is attributed as the
+deployment is. A reader sees a work item's event only if it may see the deployment too, and a
+`deployment.failed` names only the work items the reader may see. The events land within a
+`changefeed.derive-interval` of the deployment's last write. `GET /api/v1/work-items/status` answers
+the state they add up to ([USER-GUIDE](/guide/user-guide#where-a-work-item-is-live-and-what-a-deployment-carried)).
 
 ### A page at a time
 
@@ -989,6 +1040,10 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
   "$API/api/v1/subscriptions" \
   -d '{"name": "cmdb-mirror", "url": "https://hooks.example.com/sdlc", "filters": {"types": ["Service"]}}'
 ```
+
+`filters` takes the feed's filters, `ops` and `environmentTiers` among them:
+`{"ops": ["work_item.live"], "environmentTiers": ["production"]}` hears only of work items going
+live in production.
 
 The answer holds the subscription and its `secret`, **shown this once**. The subscription starts at
 the head of the log. `GET /api/v1/subscriptions` lists the caller's own (an administrator's lists
@@ -1046,3 +1101,5 @@ can relax both (`CHANGEFEED_ALLOW_PRIVATE_TARGETS`, `CHANGEFEED_ALLOW_INSECURE_T
 | `changefeed.max-lag` (`CHANGEFEED_MAX_LAG`) | `10000` | How far behind a stream client may fall before it is told it lagged |
 | `changefeed.dispatch-interval` (`CHANGEFEED_DISPATCH_INTERVAL`) | `PT5S` | How often webhooks are delivered |
 | `changefeed.poll-interval` (`CHANGEFEED_POLL_INTERVAL`) | `PT1S` | How often streams are brought up to date |
+| `changefeed.derive-interval` (`CHANGEFEED_DERIVE_INTERVAL`) | `PT1S` | How often work item lifecycle events are derived from the log |
+| `changefeed.derive-batch-size` (`CHANGEFEED_DERIVE_BATCH_SIZE`) | `500` | Events of the log one round of derivation reads at most |

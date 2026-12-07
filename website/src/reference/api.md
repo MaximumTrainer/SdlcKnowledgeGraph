@@ -93,4 +93,5 @@ thing interactively at `/swagger-ui.html`.
 | `GET` | `/api/v1/sync-runs/{id}` | One sync run in full, with its whole error and details | 200 |
 | `POST` | `/api/v1/webhooks/{name}` | Accept a signed webhook from a source system | 200 |
 | `GET` | `/api/v1/work-items/deployments` | Where a work item is live: every deployment of an artifact containing a change that implements it | 200 |
+| `GET` | `/api/v1/work-items/status` | A work item's state in each environment: live, regressed, never_deployed or unknown | 200 |
 | `POST` | `/graphql/agent` | Run a persisted GraphQL query, by its id or name, as an agent | 200 |

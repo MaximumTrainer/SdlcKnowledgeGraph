@@ -506,6 +506,47 @@ key.
 A work item or deployment the graph does not hold is
 `404 {"error": "node not found", "missing": [id]}`. A missing parameter is `400 {error, field}`.
 
+#### Is it live, and where
+
+The graph also says what each deployment did to the work items it carries, as events on the
+[change feed](/guide/adapters#work-item-lifecycle-events)
+([#89](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/89),
+[ADR-0024](/adr/0024-derived-lifecycle-events-are-published-by-the-graph)). It compares each
+deployment with the latest earlier successful deployment of the same artifact family to the same
+environment:
+
+| Event | Means |
+| --- | --- |
+| `work_item.live` | A successful deployment carries a change implementing the work item that the one before did not |
+| `work_item.regressed` | A successful deployment stopped carrying a change implementing it: a rollback or a revert |
+| `deployment.failed` | A deployment failed; `workItems` are the work items it would have made live |
+| `deployment.lineage_unknown` | A deployment whose artifacts contain no change, so nothing is said about work items |
+
+Follow only these with `ops=work_item.live,work_item.regressed` (or `ops=work_item.*`), and only
+production with `environmentTiers=production`, on a page, the stream or a webhook subscription.
+
+A consumer that missed some events asks where the work item stands now:
+
+```bash
+curl -s -G http://localhost:8080/api/v1/work-items/status \
+  -H "Authorization: Bearer $TOKEN" --data-urlencode 'uri=chorus://task/01JABC'
+```
+
+It answers `{workItem, environments}`. Each environment a deployment of the work item's artifacts
+reached has its `environment` (`id`, `key`, `tier`), a `state` and, unless the state is
+`never_deployed`, the `deploymentId` and `deployedAt` of the deployment that decided it, with the
+`changes` (shas) carrying the work item there. The most critical tier comes first.
+
+| `state` | Means |
+| --- | --- |
+| `live` | The latest successful deployment there carries it |
+| `regressed` | An earlier one carried it and the latest does not |
+| `never_deployed` | No successful deployment there has carried it |
+| `unknown` | The latest successful deployment there says nothing of its changes |
+
+Where two services carry the same work item and disagree, `regressed` wins over `live`, `live` over
+`unknown`, and `unknown` over `never_deployed`.
+
 The Changes, PullRequests and work items are written through the node and edge APIs. No connector
 populates them yet. They are saved straight into the graph, because the proposal queue that would
 let someone review them first ([#74](https://github.com/MaximumTrainer/SdlcKnowledgeGraph/issues/74))
