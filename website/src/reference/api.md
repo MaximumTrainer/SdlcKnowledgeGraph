@@ -69,6 +69,11 @@ thing interactively at `/swagger-ui.html`.
 | `GET` | `/api/v1/policy` | The authorisation policy in force: its revision, engine and fail mode | 200 |
 | `POST` | `/api/v1/policy/evaluate` | Whether the agent-actions policy lets the caller take an action on the graph facts it cites | 200 |
 | `POST` | `/api/v1/policy/explain` | What the policy decides for the caller doing an action to a node type or node, by which rule and why | 200 |
+| `GET` | `/api/v1/proposals` | The queue, in the order proposals were made | 200 |
+| `POST` | `/api/v1/proposals` | Propose a node or relationship for review | 200 |
+| `GET` | `/api/v1/proposals/{id}` | One proposal | 200 |
+| `POST` | `/api/v1/proposals/{id}/accept` | Accept a proposal, writing its fact as the decider's own word | 200 |
+| `POST` | `/api/v1/proposals/{id}/reject` | Reject a proposal, with a reason | 200 |
 | `GET` | `/api/v1/repositories` | List all registered repositories, or find the one a git remote resolves to, before or after a rename | 200 |
 | `POST` | `/api/v1/repositories` | Register a repository in the graph | 200 |
 | `GET` | `/api/v1/repositories/by-key` | Find a repository by its canonical key, in any remote notation | 200 |

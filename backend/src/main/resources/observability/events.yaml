@@ -267,6 +267,26 @@ events:
       - { name: mode, type: string }
 
   # The change feed (#76)
+  # The review queue (#74)
+  - name: proposal.submitted
+    level: INFO
+    message: fact proposed
+    description: A node or relationship was proposed for review (#74), or refused as a duplicate or a rejected fact. Names the proposal, what it is about, who proposed it and what became of it, never its properties.
+    fields:
+      - { name: proposal, type: string }
+      - { name: targetKey, type: string }
+      - { name: proposedBy, type: string }
+      - { name: outcome, type: string }
+  - name: proposal.decided
+    level: INFO
+    message: proposal decided
+    description: A proposal was accepted, rejected or auto-accepted (#74). Names it, what it is about, who decided and how.
+    security: true
+    fields:
+      - { name: proposal, type: string }
+      - { name: targetKey, type: string }
+      - { name: decision, type: string }
+      - { name: by, type: string }
   - name: changefeed.subscription.created
     level: INFO
     message: webhook subscription created

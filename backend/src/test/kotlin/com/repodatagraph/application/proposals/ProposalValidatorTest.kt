@@ -104,7 +104,13 @@ class ProposalValidatorTest {
                 ProposalSubmission(
                     kind = "node",
                     type = "Repository",
-                    props = mapOf("url" to "https://github.com/acme/ledger", "defaultBranch" to "main", "topics" to emptyList<String>()),
+                    props =
+                        mapOf(
+                            "url" to "https://github.com/acme/ledger",
+                            "defaultBranch" to "main",
+                            "topics" to emptyList<String>(),
+                            "codeowners" to emptyList<String>(),
+                        ),
                     confidence = 0.6,
                 ),
             )

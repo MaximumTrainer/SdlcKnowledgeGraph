@@ -243,6 +243,24 @@ object LogEvents {
     ) =
         EventLog.emit("lifecycle.archive.failed", Level.WARN, "archive run failed", mapOf("mode" to mode), cause = cause)
 
+    /** A node or relationship was proposed for review (#74), or refused as a duplicate or a rejected fact. Names the proposal, what it is about, who proposed it and what became of it, never its properties. */
+    fun proposalSubmitted(
+        proposal: String,
+        targetKey: String,
+        proposedBy: String,
+        outcome: String,
+    ) =
+        EventLog.emit("proposal.submitted", Level.INFO, "fact proposed", mapOf("proposal" to proposal, "targetKey" to targetKey, "proposedBy" to proposedBy, "outcome" to outcome))
+
+    /** A proposal was accepted, rejected or auto-accepted (#74). Names it, what it is about, who decided and how. */
+    fun proposalDecided(
+        proposal: String,
+        targetKey: String,
+        decision: String,
+        by: String,
+    ) =
+        EventLog.emit("proposal.decided", Level.INFO, "proposal decided", mapOf("proposal" to proposal, "targetKey" to targetKey, "decision" to decision, "by" to by), security = true)
+
     /** A subscription to the change feed was created. Names it, its owner and the host it posts to, never its secret or full url. */
     fun changefeedSubscriptionCreated(
         subscription: String,

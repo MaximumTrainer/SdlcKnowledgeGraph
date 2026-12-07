@@ -30,6 +30,7 @@ class YamlOntologyLoaderMetaTest {
                 "OntologyMigration",
                 "ChangeEvent",
                 "Subscription",
+                "Proposal",
             ),
             meta,
         )

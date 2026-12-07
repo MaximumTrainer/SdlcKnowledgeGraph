@@ -34,7 +34,7 @@ object McpToolManifest {
     private fun manifest(ontology: GenOntology): Map<String, Any?> =
         linkedMapOf(
             "ontologyVersion" to ontology.version,
-            "tools" to readTools(ontology) + ontology.nodeTypes.filterNot { it.meta }.map { upsertTool(it, ontology) },
+            "tools" to readTools(ontology) + proposeTool(ontology) + ontology.nodeTypes.filterNot { it.meta }.map { upsertTool(it, ontology) },
         )
 
     private fun readTools(ontology: GenOntology): List<Map<String, Any?>> {
@@ -223,6 +223,51 @@ object McpToolManifest {
                     "limit" to integer("How many changes to answer, 1 to 1000 (default 100)", 1, 1000),
                 ),
             ),
+        )
+    }
+
+    /**
+     * `propose_fact` (#74, ADR-0025): a node or relationship put in front of a curator rather than
+     * written, with how sure the agent is, why, and on what evidence. Its `type` is any type a person
+     * may write and any relationship between them; a proposal of the graph's own records is refused.
+     * Offered only to a caller holding agent-curator.
+     */
+    private fun proposeTool(ontology: GenOntology): Map<String, Any?> {
+        val meta = ontology.nodeTypes.filter { it.meta }.map { it.name }.toSet()
+        val types =
+            ontology.nodeTypes.filterNot { it.meta }.map { it.name } +
+                ontology.edgeTypes.filter { edge -> (edge.from + edge.to).none { it in meta } }.map { it.name }
+        val payload =
+            objectSchema(
+                linkedMapOf(
+                    "type" to enumOf(types, "The node type, or the relationship type, proposed"),
+                    "props" to linkedMapOf("type" to "object", "description" to "Its properties, as upsert_<Type> or the edge API takes them"),
+                    "fromId" to string("A relationship's from end, Type:key (e.g. Repository:github.com/acme/payments)"),
+                    "toId" to string("A relationship's to end, Type:key"),
+                ),
+                listOf("type"),
+            )
+        return linkedMapOf(
+            "name" to "propose_fact",
+            "title" to "Propose a fact for review",
+            "description" to
+                "Propose a node or relationship you found, for a person to accept or reject, rather than writing it. Say how " +
+                "sure you are (below 1), why, and where you found it. A proposal of a fact already proposed, or one a curator " +
+                "rejected, is a duplicate: stop, or with force and new evidence reopen a rejection. Needs the agent-curator role.",
+            "requiresRole" to "agent-curator",
+            "inputSchema" to
+                objectSchema(
+                    linkedMapOf(
+                        "kind" to enumOf(listOf("node", "edge"), "Whether it is a node or a relationship"),
+                        "payload" to payload,
+                        "confidence" to linkedMapOf("type" to "number", "minimum" to 0, "maximum" to 0.99, "description" to "How sure you are"),
+                        "rationale" to string("Why you believe it, in a sentence or two"),
+                        "evidence" to arrayOf(string("A file and line, or a link"), "Where you found it, for the curator to check"),
+                        "force" to boolean("Propose again a fact a curator rejected, on evidence the rejection did not weigh"),
+                    ),
+                    listOf("kind", "payload", "confidence"),
+                ),
+            "annotations" to linkedMapOf("readOnlyHint" to false, "destructiveHint" to false, "idempotentHint" to false, "openWorldHint" to false),
         )
     }
 

@@ -58,6 +58,12 @@ enum class AuthzAction(
 
     /** Administering the graph as a whole (#33, #98): migrations, the archive, merging nodes. */
     ADMIN("admin"),
+
+    /** Proposing a fact for a person to decide (#74). */
+    PROPOSE("propose"),
+
+    /** Accepting or rejecting a proposal (#74): a person's decision, never an agent's. */
+    REVIEW("review"),
     ;
 
     companion object {

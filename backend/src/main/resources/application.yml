@@ -183,6 +183,20 @@ changefeed:
   derive-interval: ${CHANGEFEED_DERIVE_INTERVAL:PT1S}
   derive-batch-size: ${CHANGEFEED_DERIVE_BATCH_SIZE:500}
 
+# The review queue (#74, ADR-0025): facts agents propose for a person to accept or reject.
+proposals:
+  # How long a rejection stops the same fact being proposed again, and how long a proposal may wait
+  # before the stale gauge counts it.
+  rejection-ttl: ${PROPOSALS_REJECTION_TTL:P90D}
+  stale-after: ${PROPOSALS_STALE_AFTER:P14D}
+  count-interval: ${PROPOSALS_COUNT_INTERVAL:PT1M}
+  # Lands a proposal without a curator, as its proposer's inference, at or above min-confidence and
+  # only from a proposer allowed-subjects names (agent:copilot, or copilot). Off, and naming nobody.
+  auto-accept:
+    enabled: ${PROPOSALS_AUTO_ACCEPT:false}
+    min-confidence: ${PROPOSALS_AUTO_ACCEPT_MIN_CONFIDENCE:0.98}
+    allowed-subjects: ${PROPOSALS_AUTO_ACCEPT_SUBJECTS:}
+
 sdlc:
   read-only: ${SDLC_READ_ONLY:false}
   # Who the API trusts to say who a caller is (#114, #118, docs/AUTH.md). With AUTH_ISSUER_URI, every

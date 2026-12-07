@@ -754,6 +754,120 @@
       }
     },
     {
+      "name": "propose_fact",
+      "title": "Propose a fact for review",
+      "description": "Propose a node or relationship you found, for a person to accept or reject, rather than writing it. Say how sure you are (below 1), why, and where you found it. A proposal of a fact already proposed, or one a curator rejected, is a duplicate: stop, or with force and new evidence reopen a rejection. Needs the agent-curator role.",
+      "requiresRole": "agent-curator",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "node",
+              "edge"
+            ],
+            "description": "Whether it is a node or a relationship"
+          },
+          "payload": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "Repository",
+                  "Team",
+                  "Service",
+                  "Pipeline",
+                  "Artifact",
+                  "Deployment",
+                  "Environment",
+                  "CloudResource",
+                  "ConfigurationItem",
+                  "ChangeRequest",
+                  "Incident",
+                  "Library",
+                  "IacFile",
+                  "Change",
+                  "PullRequest",
+                  "ExternalWorkItem",
+                  "OWNED_BY",
+                  "OWNS_RESOURCE",
+                  "CANDIDATE_LINK",
+                  "DEPENDS_ON",
+                  "CONTAINS_IAC",
+                  "HAS_PIPELINE",
+                  "RELATES_TO_CI",
+                  "AFFECTS",
+                  "CAUSED_BY",
+                  "BUILT_FROM",
+                  "DEPLOYED_TO",
+                  "TO_ENVIRONMENT",
+                  "PROVIDES",
+                  "INTRODUCED_IN",
+                  "MERGES",
+                  "CONTAINS",
+                  "IMPLEMENTS",
+                  "TRACKED_IN"
+                ],
+                "description": "The node type, or the relationship type, proposed"
+              },
+              "props": {
+                "type": "object",
+                "description": "Its properties, as upsert_<Type> or the edge API takes them"
+              },
+              "fromId": {
+                "type": "string",
+                "description": "A relationship's from end, Type:key (e.g. Repository:github.com/acme/payments)"
+              },
+              "toId": {
+                "type": "string",
+                "description": "A relationship's to end, Type:key"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.99,
+            "description": "How sure you are"
+          },
+          "rationale": {
+            "type": "string",
+            "description": "Why you believe it, in a sentence or two"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "A file and line, or a link"
+            },
+            "description": "Where you found it, for the curator to check"
+          },
+          "force": {
+            "type": "boolean",
+            "description": "Propose again a fact a curator rejected, on evidence the rejection did not weigh"
+          }
+        },
+        "required": [
+          "kind",
+          "payload",
+          "confidence"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "upsert_Repository",
       "title": "Create or update a Repository",
       "description": "A git repository, the anchor for most of the graph. Creates the Repository, or replaces the properties of the one with the same key. Needs graph:write and a role that may create or update it.",

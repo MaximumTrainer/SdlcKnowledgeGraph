@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.springframework.http.HttpMethod
-import java.net.URLEncoder
 
 /**
  * Agent proposals and their review (#74, ADR-0025): an agent registered as one, holding
@@ -158,7 +157,7 @@ class ProposalSteps(
         world.exchangeAs(
             tokenOf("alice"),
             HttpMethod.GET,
-            "/api/v1/proposals?status=$status&type=$type&proposedBy=${URLEncoder.encode(proposedBy, Charsets.UTF_8)}",
+            "/api/v1/proposals?status=$status&type=$type&proposedBy=$proposedBy",
         )
     }
 

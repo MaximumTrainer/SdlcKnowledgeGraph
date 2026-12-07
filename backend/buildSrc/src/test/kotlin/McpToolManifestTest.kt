@@ -138,7 +138,8 @@ class McpToolManifestTest {
         assertEquals(listOf("DEPENDS_ON"), tool("list_edges").path("inputSchema").path("properties").path("edgeType").path("enum").map { it.asText() })
         assertEquals(listOf("change-impact"), tool("context_pack").path("inputSchema").path("properties").path("template").path("enum").map { it.asText() })
         assertEquals(listOf("nodeId"), tool("blast_radius").path("inputSchema").path("required").map { it.asText() })
-        manifest.path("tools").filterNot { it.path("name").asText().startsWith("upsert_") }.forEach {
+        // Every read tool; propose_fact writes a proposal, and the upserts write the graph.
+        manifest.path("tools").filterNot { it.path("name").asText().startsWith("upsert_") || it.has("requiresRole") }.forEach {
             assertEquals(true, it.path("annotations").path("readOnlyHint").asBoolean(), it.path("name").asText())
         }
     }

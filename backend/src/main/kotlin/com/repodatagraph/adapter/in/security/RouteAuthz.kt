@@ -83,10 +83,23 @@ object RouteAuthz {
         when {
             GraphScope.ADMIN in scopes -> AuthzAction.ADMIN
             GraphScope.WRITE !in scopes -> if (method == "GET" || method == "HEAD") AuthzAction.READ else AuthzAction.QUERY
+            else -> writeActionOf(path) ?: methodActionOf(method)
+        }
+
+    /** A write named by what it writes rather than how: a relationship, a connector run, a proposal or a decision on one. */
+    private fun writeActionOf(path: String): AuthzAction? =
+        when {
+            // Proposing a fact, and a person's decision on one (#74, ADR-0025).
+            under(path, PROPOSALS) -> if (path.endsWith(ACCEPT) || path.endsWith(REJECT)) AuthzAction.REVIEW else AuthzAction.PROPOSE
             path.startsWith(LINKS) || path == EDGES || path.startsWith("$EDGES/") -> AuthzAction.LINK
             path.startsWith(CONNECTORS) && path.endsWith(SYNC_SUFFIX) -> AuthzAction.SYNC
-            method == "DELETE" -> AuthzAction.DELETE
-            method == "PUT" || method == "PATCH" -> AuthzAction.UPDATE
+            else -> null
+        }
+
+    private fun methodActionOf(method: String): AuthzAction =
+        when (method) {
+            "DELETE" -> AuthzAction.DELETE
+            "PUT", "PATCH" -> AuthzAction.UPDATE
             else -> AuthzAction.CREATE
         }
 
@@ -123,13 +136,10 @@ object RouteAuthz {
         graphQlDocument: String? = null,
     ): AuthzResource {
         val read = method.uppercase() in setOf("GET", "HEAD")
+        val managed = managedResource(path, read)
         return when {
             path.startsWith(NODES) -> nodeResource(path.removePrefix(NODES), read, parameter)
-            under(path, ServicePrincipal.API_PATH) ->
-                AuthzResource(ResourceKind.NODE, type = ServicePrincipal.NODE_TYPE, filtered = true)
-            // A subscription is decided as its type, so the rules about who may manage one can name it,
-            // and answered only to its owner or an administrator (#76, FR5).
-            under(path, SUBSCRIPTIONS) -> subscriptionResource(path, read)
+            managed != null -> managed
             path == EDGES -> if (read) AuthzResource(ResourceKind.ENDPOINT, filtered = true) else AuthzResource(ResourceKind.EDGE)
             // Each tool call on /mcp is a request of its own, decided and filtered as that request (ADR-0021).
             path in FILTERED_ENDPOINTS -> AuthzResource(ResourceKind.ENDPOINT, filtered = true)
@@ -178,12 +188,35 @@ object RouteAuthz {
         return AuthzResource(ResourceKind.NODE, type = type.ifBlank { null }, key = key?.ifBlank { null }, filtered = read)
     }
 
+    /** A meta type with an API of its own, decided as that type so the rules can name it. */
+    private fun managedResource(
+        path: String,
+        read: Boolean,
+    ): AuthzResource? =
+        when {
+            under(path, ServicePrincipal.API_PATH) ->
+                AuthzResource(ResourceKind.NODE, type = ServicePrincipal.NODE_TYPE, filtered = true)
+            // Answered only to its owner or an administrator (#76, FR5).
+            under(path, SUBSCRIPTIONS) -> subscriptionResource(path, read)
+            // The queue is filtered by the types each proposal names (#74).
+            under(path, PROPOSALS) -> proposalResource(path, read)
+            else -> null
+        }
+
     private fun subscriptionResource(
         path: String,
         read: Boolean,
     ): AuthzResource {
         val id = path.removePrefix(SUBSCRIPTIONS).removePrefix("/").substringBefore('/')
         return AuthzResource(ResourceKind.NODE, type = Subscription.NODE_TYPE, key = id.ifBlank { null }, filtered = read)
+    }
+
+    private fun proposalResource(
+        path: String,
+        read: Boolean,
+    ): AuthzResource {
+        val id = path.removePrefix(PROPOSALS).removePrefix("/").substringBefore('/')
+        return AuthzResource(ResourceKind.NODE, type = PROPOSAL, key = id.ifBlank { null }, filtered = read)
     }
 
     private fun unlabelled(path: String): Boolean =
@@ -214,6 +247,10 @@ object RouteAuthz {
     private const val MCP = "/mcp"
     private const val CONTEXT_PACK = "/api/v1/context-pack"
     private const val SUBSCRIPTIONS = "/api/v1/subscriptions"
+    private const val PROPOSALS = "/api/v1/proposals"
+    private const val PROPOSAL = "Proposal"
+    private const val ACCEPT = "/accept"
+    private const val REJECT = "/reject"
 
     /** A page or a stream of the change feed passes every event through the policy's filter (#76, FR3). */
     private const val CHANGES = "/api/v1/changes"

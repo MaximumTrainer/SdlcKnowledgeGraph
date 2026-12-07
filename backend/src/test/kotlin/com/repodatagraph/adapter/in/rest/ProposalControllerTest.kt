@@ -21,6 +21,7 @@ import com.repodatagraph.domain.model.ProposalPayload
 import com.repodatagraph.domain.model.ProposalStatus
 import com.repodatagraph.domain.model.ProposalSubmission
 import com.repodatagraph.domain.port.`in`.ProposalUseCase
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
@@ -36,7 +37,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.time.Instant
-import kotlin.test.assertEquals
 
 /**
  * The HTTP contract of the proposal queue (#74, ADR-0025): what an agent submits and is answered,
