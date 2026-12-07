@@ -1,7 +1,7 @@
 // GENERATED FROM ontology/v1 - DO NOT EDIT
 // Run ./gradlew generateOntology after changing the registry.
 
-export const ONTOLOGY_VERSION = '1.13.0'
+export const ONTOLOGY_VERSION = '1.14.0'
 
 export interface Provenance {
   sourceSystem: string
@@ -288,6 +288,11 @@ export interface Deployment {
    * @example "SUCCESS"
    */
   status: DeploymentStatus
+  /**
+   * Correlation id of the agent decision that led to this deployment
+   * @example "3f2e1d0c-9b8a-4766-8544-332211009988"
+   */
+  decisionRef?: string
 }
 
 export type EnvironmentType =
@@ -570,6 +575,11 @@ export interface Incident {
    * @example "Payments Support"
    */
   assignmentGroup?: string
+  /**
+   * Correlation id of the agent decision the incident is attributed to, from a custom field
+   * @example "3f2e1d0c-9b8a-4766-8544-332211009988"
+   */
+  decisionRef?: string
 }
 
 export type LibraryEcosystem = 'npm' | 'maven' | 'pypi' | 'go'
@@ -701,6 +711,11 @@ export interface PullRequest {
    * @example "chorus/CH-42-retry-webhook"
    */
   branch?: string
+  /**
+   * Correlation id of the agent decision that opened it, from an Sdlc-Decision line in its body
+   * @example "3f2e1d0c-9b8a-4766-8544-332211009988"
+   */
+  decisionRef?: string
 }
 
 export type ExternalWorkItemSystem = 'chorus' | 'jira' | 'linear' | 'github' | 'other'
@@ -1288,6 +1303,142 @@ export interface Proposal {
    * @example "9a8b7c6d-5e4f-3a2b-1c0d-ef0123456789"
    */
   supersedes?: string
+  /**
+   * Correlation id of the agent decision that made the proposal, linked to its outcome when decided
+   * @example "3f2e1d0c-9b8a-4766-8544-332211009988"
+   */
+  decisionRef?: string
+}
+
+export type AgentRunAgentKind = 'agent' | 'service'
+
+export type AgentRunStatus = 'running' | 'succeeded' | 'failed' | 'abandoned'
+
+/** One invocation of an agent or service, recorded so what it did can be traced. */
+export interface AgentRun {
+  id: string
+  /**
+   * The registered agent or service that started it
+   * @example "copilot"
+   */
+  agentId: string
+  /**
+   * Whether an agent or a service started it
+   * @example "agent"
+   */
+  agentKind: AgentRunAgentKind
+  /**
+   * The subject the request was authenticated as
+   * @example "copilot"
+   */
+  actorId?: string
+  /**
+   * The person the agent acted for, where the token delegates
+   * @example "alice"
+   */
+  onBehalfOf?: string
+  /**
+   * What the run set out to do, in the agent's words, at most 1000 characters
+   * @example "bump shared-lib in payments"
+   */
+  goal: string
+  /**
+   * Where the agent ran, such as github-actions or claude-desktop
+   * @example "github-actions"
+   */
+  host: string
+  /**
+   * Where the run itself can be read, such as a workflow run
+   * @example "https://github.com/acme/payments/actions/runs/1"
+   */
+  externalRef?: string
+  /**
+   * Whether the run is going on, finished well or badly, or was abandoned
+   * @example "running"
+   */
+  status: AgentRunStatus
+  /**
+   * When the run was started
+   * @example "2026-12-01T10:00:00Z"
+   */
+  startedAt: string
+  /**
+   * When the run was finished, or abandoned
+   * @example "2026-12-01T10:30:00Z"
+   */
+  finishedAt?: string
+  /**
+   * How many queries the run made that were captured
+   * @example 2
+   */
+  queryCount: number
+  /**
+   * How many decisions the run recorded
+   * @example 1
+   */
+  decisionCount: number
+  /**
+   * The node ids the run's queries answered, most recent last, as JSON
+   * @example "[{\"nodeId\":\"Team:payments-team\",\"query\":\"whoOwns\"}]"
+   */
+  consulted?: string
+}
+
+export type DecisionKind = 'act' | 'abstain' | 'propose' | 'escalate'
+
+/** One action an agent took, or deliberately declined, inside a run. */
+export interface Decision {
+  id: string
+  /**
+   * The run the decision was made in
+   * @example "7d2c1f0e-1b2a-4c3d-8e9f-0a1b2c3d4e5f"
+   */
+  runId: string
+  /**
+   * The agent or service that made the decision
+   * @example "copilot"
+   */
+  agentId: string
+  /**
+   * Whether it acted, abstained, proposed a fact or escalated to a person
+   * @example "act"
+   */
+  kind: DecisionKind
+  /**
+   * What it did or declined, such as open-pr or no-change, at most 200 characters
+   * @example "open-pr"
+   */
+  action: string
+  /**
+   * The id of the node the decision acted on
+   * @example "Repository:github.com/acme/payments"
+   */
+  target: string
+  /**
+   * Why, in a summary the agent chose to give, at most 2000 characters
+   * @example "1 dependent, confidence 0.95"
+   */
+  rationale: string
+  /**
+   * The blast radius and confidences the agent weighed, as JSON
+   * @example "{\"blastRadiusNodes\":2,\"maxConfidence\":0.95}"
+   */
+  riskAssessment?: string
+  /**
+   * The relationships it cited, as JSON, since an edge cannot be cited by an edge
+   * @example "[{\"type\":\"DEPENDS_ON\",\"fromId\":\"Repository:github.com/acme/payments\",\"toId\":\"Repository:github.com/acme/shared-lib\"}]"
+   */
+  citedEdges?: string
+  /**
+   * When the decision was recorded
+   * @example "2026-12-01T10:05:00Z"
+   */
+  decidedAt: string
+  /**
+   * The correlation id an outcome names it by, as an Sdlc-Decision trailer
+   * @example "3f2e1d0c-9b8a-4766-8544-332211009988"
+   */
+  decisionRef: string
 }
 
 export type NodeType =
@@ -1316,6 +1467,8 @@ export type NodeType =
   | 'ChangeEvent'
   | 'Subscription'
   | 'Proposal'
+  | 'AgentRun'
+  | 'Decision'
 
 export const NODE_TYPES: readonly NodeType[] = [
   'Repository',
@@ -1342,7 +1495,9 @@ export const NODE_TYPES: readonly NodeType[] = [
   'ServicePrincipal',
   'ChangeEvent',
   'Subscription',
-  'Proposal'
+  'Proposal',
+  'AgentRun',
+  'Decision'
 ]
 
 export type EdgeTypeName =
@@ -1367,6 +1522,10 @@ export type EdgeTypeName =
   | 'PRODUCED'
   | 'PROPOSED_BY'
   | 'SUPERSEDES'
+  | 'HAS_DECISION'
+  | 'CITES'
+  | 'ACTED_ON'
+  | 'OUTCOME_OF'
 
 export const EDGE_TYPES: readonly EdgeTypeName[] = [
   'OWNED_BY',
@@ -1389,7 +1548,11 @@ export const EDGE_TYPES: readonly EdgeTypeName[] = [
   'TRACKED_IN',
   'PRODUCED',
   'PROPOSED_BY',
-  'SUPERSEDES'
+  'SUPERSEDES',
+  'HAS_DECISION',
+  'CITES',
+  'ACTED_ON',
+  'OUTCOME_OF'
 ]
 
 export type ContextPackTemplate = 'change-impact' | 'incident-triage' | 'data-consumers'

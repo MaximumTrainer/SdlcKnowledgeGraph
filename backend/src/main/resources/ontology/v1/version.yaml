@@ -51,4 +51,10 @@
 # 1.13.0 (#74) added Proposal, a node or relationship an agent proposes for a person to accept or
 # reject, and its PROPOSED_BY and SUPERSEDES relationships. A minor bump: nothing was renamed or
 # removed, and no data needs a migration, since the queue begins empty.
-version: 1.13.0
+# 1.14.0 (#78) added the agent decision ledger: AgentRun, one invocation of an agent, and Decision,
+# one action it took or declined, with HAS_DECISION, CITES (the facts a decision relied on, stamped
+# with what the graph said of them), ACTED_ON and OUTCOME_OF (a deployment, pull request, incident or
+# proposal naming the decision by its correlation id); and decisionRef on the four outcome types. A
+# minor bump: nothing was renamed or removed, and no data needs a migration, since the ledger begins
+# empty and a node written before decisionRef names no decision.
+version: 1.14.0

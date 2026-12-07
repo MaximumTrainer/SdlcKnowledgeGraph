@@ -33,7 +33,10 @@ export const ONTOLOGY_COLOURS: Record<NodeType, string> = {
   ChangeEvent: '#285e61',
   Subscription: '#744210',
   // An agent's proposal (#74), waiting for a person.
-  Proposal: '#b7791f'
+  Proposal: '#b7791f',
+  // The agent decision ledger (#78): a run, and a decision made in it.
+  AgentRun: '#553c9a',
+  Decision: '#6b46c1'
 }
 
 /** For a type the server knows and this build does not yet: drawn, just not told apart. */

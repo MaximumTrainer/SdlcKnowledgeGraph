@@ -1,5 +1,5 @@
 {
-  "version": "1.13.0",
+  "version": "1.14.0",
   "nodeTypes": [
     {
       "name": "Repository",
@@ -117,7 +117,8 @@
         { "name": "environmentId", "type": "string", "required": true, "description": "Key of the target environment, from before environmentKey", "examples": ["production"], "deprecated": { "since": "1.3.0", "replacedBy": "environmentKey" } },
         { "name": "targetResourceKeys", "type": "string[]", "required": false, "description": "Keys of the cloud resources the deployment put the artifact on, where the pipeline reports them", "examples": [["aws:arn:aws:s3:::acme-logs"]] },
         { "name": "deployedBy", "type": "string", "required": false, "description": "Who or what started the deployment", "examples": ["octocat"] },
-        { "name": "status", "type": "string", "required": true, "description": "How the deployment ended, or that it has not yet", "enum": ["PENDING", "IN_PROGRESS", "SUCCESS", "FAILED", "ROLLED_BACK", "CANCELLED"], "examples": ["SUCCESS", "FAILED"] }
+        { "name": "status", "type": "string", "required": true, "description": "How the deployment ended, or that it has not yet", "enum": ["PENDING", "IN_PROGRESS", "SUCCESS", "FAILED", "ROLLED_BACK", "CANCELLED"], "examples": ["SUCCESS", "FAILED"] },
+        { "name": "decisionRef", "type": "string", "required": false, "description": "Correlation id of the agent decision that led to this deployment", "examples": ["3f2e1d0c-9b8a-4766-8544-332211009988"] }
       ],
       "meta": false,
       "displayProperty": "deployedAt",
@@ -235,7 +236,8 @@
         { "name": "openedAt", "type": "instant", "required": false, "description": "When the incident was opened", "examples": ["2026-09-30T12:05:00Z"] },
         { "name": "resolvedAt", "type": "instant", "required": false, "description": "When the incident was resolved, if it has been", "examples": ["2026-09-30T13:40:00Z"] },
         { "name": "closeCode", "type": "string", "required": false, "description": "How the incident was closed, as the tool reports it", "examples": ["Solved (Permanently)"] },
-        { "name": "assignmentGroup", "type": "string", "required": false, "description": "The group assigned to resolve the incident", "examples": ["Payments Support"] }
+        { "name": "assignmentGroup", "type": "string", "required": false, "description": "The group assigned to resolve the incident", "examples": ["Payments Support"] },
+        { "name": "decisionRef", "type": "string", "required": false, "description": "Correlation id of the agent decision the incident is attributed to, from a custom field", "examples": ["3f2e1d0c-9b8a-4766-8544-332211009988"] }
       ],
       "meta": false,
       "displayProperty": "number",
@@ -312,7 +314,8 @@
         { "name": "title", "type": "string", "required": false, "description": "The pull request's title", "examples": ["Retry the payment webhook"] },
         { "name": "state", "type": "string", "required": false, "description": "Whether it is open, merged or closed unmerged", "enum": ["open", "merged", "closed"], "examples": ["merged"] },
         { "name": "mergedAt", "type": "instant", "required": false, "description": "When it was merged, if it has been", "examples": ["2026-09-30T11:00:00Z"] },
-        { "name": "branch", "type": "string", "required": false, "description": "The head branch, e.g. chorus/CH-42-retry-webhook", "examples": ["chorus/CH-42-retry-webhook"] }
+        { "name": "branch", "type": "string", "required": false, "description": "The head branch, e.g. chorus/CH-42-retry-webhook", "examples": ["chorus/CH-42-retry-webhook"] },
+        { "name": "decisionRef", "type": "string", "required": false, "description": "Correlation id of the agent decision that opened it, from an Sdlc-Decision line in its body", "examples": ["3f2e1d0c-9b8a-4766-8544-332211009988"] }
       ],
       "meta": false,
       "displayProperty": "number",
@@ -557,7 +560,8 @@
         { "name": "decidedAt", "type": "instant", "required": false, "description": "When it was accepted or rejected", "examples": ["2026-12-02T10:00:00Z"] },
         { "name": "decidedBy", "type": "string", "required": false, "description": "Who accepted or rejected it, or auto where the auto-accept policy did", "examples": ["alice"] },
         { "name": "reason", "type": "string", "required": false, "description": "Why it was rejected, which the proposer is told if it proposes the same again", "examples": ["the manifest says api"] },
-        { "name": "supersedes", "type": "string", "required": false, "description": "The id of the rejected proposal this one reopens with new evidence", "examples": ["9a8b7c6d-5e4f-3a2b-1c0d-ef0123456789"] }
+        { "name": "supersedes", "type": "string", "required": false, "description": "The id of the rejected proposal this one reopens with new evidence", "examples": ["9a8b7c6d-5e4f-3a2b-1c0d-ef0123456789"] },
+        { "name": "decisionRef", "type": "string", "required": false, "description": "Correlation id of the agent decision that made the proposal, linked to its outcome when decided", "examples": ["3f2e1d0c-9b8a-4766-8544-332211009988"] }
       ],
       "meta": true,
       "displayProperty": "targetKey",
@@ -566,6 +570,59 @@
       "sensitivity": "internal",
       "questions": ["What has an agent proposed that nobody has decided yet?", "Which proposals were rejected, by whom, and why?"],
       "examples": [{"id":"2b7c9e4a-0d1f-4a3b-8c5e-6f7a8b9c0d1e","kind":"edge","type":"DEPENDS_ON","payload":"{\"type\":\"DEPENDS_ON\",\"props\":{\"kind\":\"library\"},\"fromId\":\"Repository:github.com/acme/payments\",\"toId\":\"Repository:github.com/acme/shared-lib\",\"op\":\"create\"}","status":"pending","targetKey":"DEPENDS_ON:Repository:github.com/acme/payments>Repository:github.com/acme/shared-lib","proposedBy":"copilot","proposedByKind":"agent","confidence":0.9,"createdAt":"2026-12-01T10:00:00Z"}]
+    },
+    {
+      "name": "AgentRun",
+      "description": "One invocation of an agent or service, recorded so what it did can be traced.",
+      "identity": ["id"],
+      "properties": [
+        { "name": "id", "type": "string", "required": true, "description": "The run's id, as its API names it", "examples": ["7d2c1f0e-1b2a-4c3d-8e9f-0a1b2c3d4e5f"] },
+        { "name": "agentId", "type": "string", "required": true, "description": "The registered agent or service that started it", "examples": ["copilot"] },
+        { "name": "agentKind", "type": "string", "required": true, "description": "Whether an agent or a service started it", "enum": ["agent", "service"], "examples": ["agent"] },
+        { "name": "actorId", "type": "string", "required": false, "description": "The subject the request was authenticated as", "examples": ["copilot"] },
+        { "name": "onBehalfOf", "type": "string", "required": false, "description": "The person the agent acted for, where the token delegates", "examples": ["alice"] },
+        { "name": "goal", "type": "string", "required": true, "description": "What the run set out to do, in the agent's words, at most 1000 characters", "examples": ["bump shared-lib in payments"] },
+        { "name": "host", "type": "string", "required": true, "description": "Where the agent ran, such as github-actions or claude-desktop", "examples": ["github-actions"] },
+        { "name": "externalRef", "type": "string", "required": false, "description": "Where the run itself can be read, such as a workflow run", "format": "url", "examples": ["https://github.com/acme/payments/actions/runs/1"] },
+        { "name": "status", "type": "string", "required": true, "description": "Whether the run is going on, finished well or badly, or was abandoned", "enum": ["running", "succeeded", "failed", "abandoned"], "examples": ["running"] },
+        { "name": "startedAt", "type": "instant", "required": true, "description": "When the run was started", "examples": ["2026-12-01T10:00:00Z"] },
+        { "name": "finishedAt", "type": "instant", "required": false, "description": "When the run was finished, or abandoned", "examples": ["2026-12-01T10:30:00Z"] },
+        { "name": "queryCount", "type": "int", "required": true, "description": "How many queries the run made that were captured", "examples": [2] },
+        { "name": "decisionCount", "type": "int", "required": true, "description": "How many decisions the run recorded", "examples": [1] },
+        { "name": "consulted", "type": "string", "required": false, "description": "The node ids the run's queries answered, most recent last, as JSON", "examples": ["[{\"nodeId\":\"Team:payments-team\",\"query\":\"whoOwns\"}]"] }
+      ],
+      "meta": true,
+      "displayProperty": "goal",
+      "alias": [],
+      "mergeScope": [],
+      "sensitivity": "internal",
+      "questions": ["What have agents done to this repository, and when?", "Which runs were left open and abandoned?"],
+      "examples": [{"id":"7d2c1f0e-1b2a-4c3d-8e9f-0a1b2c3d4e5f","agentId":"copilot","agentKind":"agent","goal":"bump shared-lib in payments","host":"github-actions","status":"running","startedAt":"2026-12-01T10:00:00Z","queryCount":2,"decisionCount":1}]
+    },
+    {
+      "name": "Decision",
+      "description": "One action an agent took, or deliberately declined, inside a run.",
+      "identity": ["id"],
+      "properties": [
+        { "name": "id", "type": "string", "required": true, "description": "The decision's id, as its API names it", "examples": ["9a8b7c6d-5e4f-4a3b-8c1d-0e9f8a7b6c5d"] },
+        { "name": "runId", "type": "string", "required": true, "description": "The run the decision was made in", "examples": ["7d2c1f0e-1b2a-4c3d-8e9f-0a1b2c3d4e5f"] },
+        { "name": "agentId", "type": "string", "required": true, "description": "The agent or service that made the decision", "examples": ["copilot"] },
+        { "name": "kind", "type": "string", "required": true, "description": "Whether it acted, abstained, proposed a fact or escalated to a person", "enum": ["act", "abstain", "propose", "escalate"], "examples": ["act"] },
+        { "name": "action", "type": "string", "required": true, "description": "What it did or declined, such as open-pr or no-change, at most 200 characters", "examples": ["open-pr"] },
+        { "name": "target", "type": "string", "required": true, "description": "The id of the node the decision acted on", "examples": ["Repository:github.com/acme/payments"] },
+        { "name": "rationale", "type": "string", "required": true, "description": "Why, in a summary the agent chose to give, at most 2000 characters", "examples": ["1 dependent, confidence 0.95"] },
+        { "name": "riskAssessment", "type": "string", "required": false, "description": "The blast radius and confidences the agent weighed, as JSON", "examples": ["{\"blastRadiusNodes\":2,\"maxConfidence\":0.95}"] },
+        { "name": "citedEdges", "type": "string", "required": false, "description": "The relationships it cited, as JSON, since an edge cannot be cited by an edge", "examples": ["[{\"type\":\"DEPENDS_ON\",\"fromId\":\"Repository:github.com/acme/payments\",\"toId\":\"Repository:github.com/acme/shared-lib\"}]"] },
+        { "name": "decidedAt", "type": "instant", "required": true, "description": "When the decision was recorded", "examples": ["2026-12-01T10:05:00Z"] },
+        { "name": "decisionRef", "type": "string", "required": true, "description": "The correlation id an outcome names it by, as an Sdlc-Decision trailer", "examples": ["3f2e1d0c-9b8a-4766-8544-332211009988"] }
+      ],
+      "meta": true,
+      "displayProperty": "action",
+      "alias": [],
+      "mergeScope": [],
+      "sensitivity": "internal",
+      "questions": ["Which facts did the agent rely on, and how sure was the graph of them then?", "What came of the decision?"],
+      "examples": [{"id":"9a8b7c6d-5e4f-4a3b-8c1d-0e9f8a7b6c5d","runId":"7d2c1f0e-1b2a-4c3d-8e9f-0a1b2c3d4e5f","agentId":"copilot","kind":"act","action":"open-pr","target":"Repository:github.com/acme/payments","rationale":"1 dependent, confidence 0.95","decidedAt":"2026-12-01T10:05:00Z","decisionRef":"3f2e1d0c-9b8a-4766-8544-332211009988"}]
     }
   ],
   "edgeTypes": [
@@ -900,6 +957,72 @@
       "downstream": "forward",
       "ownership": "none",
       "properties": [
+      ],
+      "sensitivity": "internal",
+      "questions": [],
+      "examples": []
+    },
+    {
+      "name": "HAS_DECISION",
+      "description": "A run recorded this decision.",
+      "from": ["AgentRun"],
+      "to": ["Decision"],
+      "inverse": "DECISION_OF",
+      "impact": "none",
+      "downstream": "forward",
+      "ownership": "none",
+      "properties": [
+      ],
+      "sensitivity": "internal",
+      "questions": [],
+      "examples": []
+    },
+    {
+      "name": "CITES",
+      "description": "A decision relied on this fact, as the graph held it when the decision was recorded.",
+      "from": ["Decision"],
+      "to": ["Repository", "Team", "Service", "Pipeline", "Artifact", "Deployment", "Environment", "CloudResource", "ConfigurationItem", "Library", "IacFile", "ChangeRequest", "Incident", "Change", "PullRequest", "ExternalWorkItem"],
+      "inverse": "CITED_BY",
+      "impact": "none",
+      "downstream": "forward",
+      "ownership": "none",
+      "properties": [
+        { "name": "query", "type": "string", "required": false, "description": "The query whose answer named the fact, such as blastRadius", "examples": ["blastRadius"] },
+        { "name": "confidenceSeen", "type": "float", "required": false, "description": "The fact's confidence when the decision was recorded", "examples": [0.95] },
+        { "name": "observedAtSeen", "type": "instant", "required": false, "description": "When the fact's source had last observed it, as the decision saw it", "examples": ["2026-11-30T09:00:00Z"] },
+        { "name": "validToSeen", "type": "instant", "required": false, "description": "When the fact had ended, if it had, as the decision saw it", "examples": ["2026-12-31T00:00:00Z"] }
+      ],
+      "sensitivity": "internal",
+      "questions": [],
+      "examples": []
+    },
+    {
+      "name": "ACTED_ON",
+      "description": "A decision acted on, or declined to act on, this node.",
+      "from": ["Decision"],
+      "to": ["Repository", "Team", "Service", "Pipeline", "Artifact", "Deployment", "Environment", "CloudResource", "ConfigurationItem", "Library", "IacFile", "ChangeRequest", "Incident", "Change", "PullRequest", "ExternalWorkItem"],
+      "inverse": "ACTED_ON_BY",
+      "impact": "none",
+      "downstream": "forward",
+      "ownership": "none",
+      "properties": [
+      ],
+      "sensitivity": "internal",
+      "questions": [],
+      "examples": []
+    },
+    {
+      "name": "OUTCOME_OF",
+      "description": "What came of an agent's decision, linked by the correlation id it named.",
+      "from": ["Deployment", "PullRequest", "Incident", "Proposal"],
+      "to": ["Decision"],
+      "inverse": "HAS_OUTCOME",
+      "impact": "none",
+      "downstream": "forward",
+      "ownership": "none",
+      "properties": [
+        { "name": "outcomeKind", "type": "string", "required": true, "description": "What came of the decision, by the outcome's type and state, such as deployment.failed", "examples": ["deployment.failed", "pr.merged"] },
+        { "name": "observedAt", "type": "instant", "required": true, "description": "When the outcome's source observed it", "examples": ["2026-12-01T11:00:00Z"] }
       ],
       "sensitivity": "internal",
       "questions": [],

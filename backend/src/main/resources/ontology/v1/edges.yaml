@@ -224,3 +224,51 @@ edges:
     inverse: SUPERSEDED_BY
     impact: none
     ownership: none
+
+  # The agent decision ledger (#78, ADR-0026). A run holds its decisions; a decision cites the facts it
+  # relied on, stamped with what the graph said of them when it was recorded, and names the node it
+  # acted on; what came of it - a deployment, a pull request, an incident, a proposal's decision -
+  # names it back by its correlation id. None of them propagates a change or names an owner.
+  HAS_DECISION:
+    description: A run recorded this decision.
+    from: [AgentRun]
+    to: [Decision]
+    inverse: DECISION_OF
+    impact: none
+    ownership: none
+
+  CITES:
+    description: A decision relied on this fact, as the graph held it when the decision was recorded.
+    # Every type that is not the graph's own record; the same list as PROPOSED_BY's.
+    from: [Decision]
+    to: [Repository, Team, Service, Pipeline, Artifact, Deployment, Environment, CloudResource, ConfigurationItem, Library, IacFile, ChangeRequest, Incident, Change, PullRequest, ExternalWorkItem]
+    inverse: CITED_BY
+    impact: none
+    ownership: none
+    properties:
+      - { name: query, type: string, required: false, description: "The query whose answer named the fact, such as blastRadius", examples: [blastRadius] }
+      - { name: confidenceSeen, type: float, required: false, description: "The fact's confidence when the decision was recorded", examples: [0.95] }
+      - { name: observedAtSeen, type: instant, required: false, description: "When the fact's source had last observed it, as the decision saw it", examples: ["2026-11-30T09:00:00Z"] }
+      - { name: validToSeen, type: instant, required: false, description: "When the fact had ended, if it had, as the decision saw it", examples: ["2026-12-31T00:00:00Z"] }
+
+  ACTED_ON:
+    description: A decision acted on, or declined to act on, this node.
+    from: [Decision]
+    to: [Repository, Team, Service, Pipeline, Artifact, Deployment, Environment, CloudResource, ConfigurationItem, Library, IacFile, ChangeRequest, Incident, Change, PullRequest, ExternalWorkItem]
+    inverse: ACTED_ON_BY
+    impact: none
+    ownership: none
+
+  OUTCOME_OF:
+    description: What came of an agent's decision, linked by the correlation id it named.
+    from: [Deployment, PullRequest, Incident, Proposal]
+    to: [Decision]
+    inverse: HAS_OUTCOME
+    impact: none
+    ownership: none
+    properties:
+      # Dotted like the change feed's ops, which the registry's enums cannot spell, so the ledger holds
+      # the closed list: deployment.succeeded or .failed, pr.opened, .merged or .closed,
+      # incident.opened, proposal.accepted or .rejected.
+      - { name: outcomeKind, type: string, required: true, description: "What came of the decision, by the outcome's type and state, such as deployment.failed", examples: [deployment.failed, pr.merged] }
+      - { name: observedAt, type: instant, required: true, description: "When the outcome's source observed it", examples: ["2026-12-01T11:00:00Z"] }
