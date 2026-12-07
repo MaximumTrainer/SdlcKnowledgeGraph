@@ -38,3 +38,14 @@ agent_subscription_denial := {
 	input.resource.type == "Subscription"
 	input.action in {"create", "update", "delete"}
 }
+
+# Proposals (#74, ADR-0025): an agent states what it believes by proposing it, and a person decides.
+# No agent may accept or reject a proposal, whatever its roles and scopes, so an agent cannot approve
+# its own proposal, nor another agent's. A service holding a role that reviews may, as a user may.
+agent_review_denial := {
+	"policy": "agents.review",
+	"reason": "an agent may not accept or reject proposals; a person decides",
+} if {
+	input.subject.kind == "agent"
+	input.action == "review"
+}

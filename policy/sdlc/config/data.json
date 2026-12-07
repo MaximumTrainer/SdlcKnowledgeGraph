@@ -8,18 +8,20 @@
     "delete": ["graph:write"],
     "link": ["graph:write"],
     "sync": ["graph:write"],
+    "propose": ["graph:write"],
+    "review": ["graph:write"],
     "admin": ["graph:admin", "graph:write"]
   },
   "roles": {
     "viewer": { "actions": ["read", "query"], "clearance": "internal" },
-    "curator": { "actions": ["read", "query", "create", "update", "link"], "clearance": "internal" },
-    "operator": { "actions": ["read", "query", "create", "update", "link", "sync"], "clearance": "confidential" },
+    "curator": { "actions": ["read", "query", "create", "update", "link", "propose", "review"], "clearance": "internal" },
+    "operator": { "actions": ["read", "query", "create", "update", "link", "sync", "propose", "review"], "clearance": "confidential" },
     "admin": {
-      "actions": ["read", "query", "create", "update", "delete", "link", "sync", "admin"],
+      "actions": ["read", "query", "create", "update", "delete", "link", "sync", "admin", "propose", "review"],
       "clearance": "restricted"
     },
     "agent-reader": { "actions": ["read", "query"], "clearance": "internal" },
-    "agent-curator": { "actions": ["read", "query", "link"], "clearance": "internal" }
+    "agent-curator": { "actions": ["read", "query", "propose"], "clearance": "internal" }
   },
   "ownership_role": "curator",
   "unroled_clearance": "restricted",
