@@ -22,11 +22,11 @@ repository := {"kind": "node", "type": "Repository", "key": "github.com/acme/pay
 # Every role against every action, on an internal type.
 expected := {
 	"viewer": {"read", "query"},
-	"curator": {"read", "query", "create", "update", "link"},
-	"operator": {"read", "query", "create", "update", "link", "sync"},
-	"admin": {"read", "query", "create", "update", "delete", "link", "sync", "admin"},
+	"curator": {"read", "query", "create", "update", "link", "propose", "review"},
+	"operator": {"read", "query", "create", "update", "link", "sync", "propose", "review"},
+	"admin": {"read", "query", "create", "update", "delete", "link", "sync", "admin", "propose", "review"},
 	"agent-reader": {"read", "query"},
-	"agent-curator": {"read", "query", "link"},
+	"agent-curator": {"read", "query", "propose"},
 }
 
 test_each_role_permits_exactly_its_actions if {
@@ -40,7 +40,7 @@ test_each_role_permits_exactly_its_actions if {
 
 test_an_agent_with_a_role_is_judged_as_a_user_with_it if {
 	every role, _ in expected {
-		every action in authz.actions - {"admin"} {
+		every action in authz.actions - {"admin", "review"} {
 			user := decide_as(with_roles("user", [role], []), action, repository)
 			agent := decide_as(with_roles("agent", [role], []), action, repository)
 			user.allow == agent.allow
