@@ -331,7 +331,7 @@ testing {
                 // limit headers and all - rather than against a mocked client that cannot get those
                 // wrong. Standalone: it brings its own shaded Jetty and does not fight Boot's. On
                 // every suite that compiles src/testSupport, because FakeGitHub lives there.
-                implementation("org.wiremock:wiremock-standalone:3.13.2")
+                implementation("org.wiremock:wiremock-standalone:3.13.3")
             }
             targets.all {
                 testTask.configure {
@@ -365,7 +365,7 @@ testing {
                 // limit headers and all - rather than against a mocked client that cannot get those
                 // wrong. Standalone: it brings its own shaded Jetty and does not fight Boot's. On
                 // every suite that compiles src/testSupport, because FakeGitHub lives there.
-                implementation("org.wiremock:wiremock-standalone:3.13.2")
+                implementation("org.wiremock:wiremock-standalone:3.13.3")
                 // A real MCP client (#31, #97), so the scenarios drive /mcp as an agent's host would.
                 implementation("io.modelcontextprotocol.sdk:mcp-core:$mcpVersion")
                 implementation("io.modelcontextprotocol.sdk:mcp-json-jackson2:$mcpVersion")
@@ -407,7 +407,7 @@ testing {
                 implementation("org.testcontainers:junit-jupiter")
                 implementation("org.testcontainers:neo4j")
                 // src/testSupport compiles against the fake GitHub, so every suite that shares it has it.
-                implementation("org.wiremock:wiremock-standalone:3.13.2")
+                implementation("org.wiremock:wiremock-standalone:3.13.3")
             }
             targets.all {
                 testTask.configure {
@@ -454,7 +454,7 @@ testing {
                 // limit headers and all - rather than against a mocked client that cannot get those
                 // wrong. Standalone: it brings its own shaded Jetty and does not fight Boot's. On
                 // every suite that compiles src/testSupport, because FakeGitHub lives there.
-                implementation("org.wiremock:wiremock-standalone:3.13.2")
+                implementation("org.wiremock:wiremock-standalone:3.13.3")
                 implementation("au.com.dius.pact.provider:junit5spring:4.6.21")
             }
             targets.all {
